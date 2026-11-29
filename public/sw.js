@@ -1,5 +1,5 @@
 // Service worker: web push + notification actions + offline shell
-const SHELL = 'sc-shell-v4';
+const SHELL = 'sc-shell-v5';
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/app.css', '/icon.svg'])).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

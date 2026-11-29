@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
@@ -110,8 +111,15 @@ import('./flex.js').then(({ appointmentsProject }) => {
 }).catch(e => console.warn('appointments', e.message));
 await app.register(publicPages);
 
+// the app's own files are checked with the server every time (no-cache: an ETag answer, cheap), so a new version shows at once;
+// images and icons may be kept for a while
 await app.register(fstatic, { root: path.join(ROOT, 'public'), prefix: '/', index: ['index.html'], cacheControl: false,
-  setHeaders: (reply, p) => reply.header('cache-control', /sw\.js$|index\.html$/.test(p) ? 'no-cache' : 'public, max-age=300') });
+  setHeaders: (reply, p) => reply.header('cache-control', /\.(js|mjs|css|html|webmanifest)$/.test(p) ? 'no-cache' : 'public, max-age=3600') });
+// this deploy's fingerprint (the app's files): an open app (a home-screen app kept alive on a phone) sees it change and reloads
+const BUILD = (() => { const h = crypto.createHash('sha1'); const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.(js|css|html)$/.test(f.name)) h.update(f.name).update(fs.readFileSync(p)); } };
+  try { walk(path.join(ROOT, 'public')); } catch { h.update(String(Date.now())); } return h.digest('hex').slice(0, 12); })();
+app.get('/build', (req, reply) => reply.header('cache-control', 'no-store').send({ build: BUILD }));
 // vendored ES modules; bare "preact" imports rewritten so no (inline) import map is needed under the strict CSP
 const vendor = { 'preact.mjs': 'preact/dist/preact.mjs', 'hooks.mjs': 'preact/hooks/dist/hooks.mjs', 'htm.mjs': 'htm/dist/htm.mjs' };
 const vcache = {};

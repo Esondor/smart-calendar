@@ -65,7 +65,14 @@ export function connectStream() {
   };
   es.onerror = () => S.set({ sync: 'offline – reconnecting' });
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.state.me) load(['plan', 'tasks', 'requests', 'inbox']); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkBuild(); if (S.state.me) load(['plan', 'tasks', 'requests', 'inbox']); } });
+// a new version on the server (a redeploy): reload once, so a phone's home-screen app never keeps running old code
+let build0 = null;
+export async function checkBuild() {
+  try { const b = (await (await fetch('/build', { cache: 'no-store' })).json()).build; if (!build0) { build0 = b; return; }
+    if (b && b !== build0 && !document.querySelector('.modal')) { build0 = b; location.reload(); } } catch { /* offline: next time */ }
+}
+checkBuild(); setInterval(checkBuild, 5 * 60000);
 
 // ---------- time + format ----------
 export const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return +d; };
