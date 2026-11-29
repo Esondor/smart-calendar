@@ -100,7 +100,8 @@ function Editor({ task, opts, close }) {
     ${status}
     <div class="whensw"><${SwitchN} opts=${[['none', 'No Time'], ['auto', 'Auto'], ['fixed', 'Fixed']]} value=${W} set=${v => set({ when: v })}/></div>
     <div class="box appt">
-      <div class="cell"><span>Project</span><select value=${f.project_id} onChange=${e => set({ project_id: +e.target.value, parent_id: null })}>${st.projects.filter(p => !p.archived).map(p => html`<option value=${p.id}>${p.name}</option>`)}</select></div>
+      <div class="cell ncell"><span>Project</span><div class="hscroll" ref=${el => el && !el.dataset.f && (el.dataset.f = 1, setTimeout(() => el.querySelector('button.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }), 60))}>
+        <${SwitchN} cls="projsw" opts=${st.projects.filter(p => !p.archived).map(p => [p.id, p.name])} value=${+f.project_id} set=${v => set({ project_id: v, parent_id: null })}/></div></div>
       ${members.length > 1 && html`<div class="cell ncell"><span>For</span><${PeoplePick} members=${members} value=${ppl} multi=${W === 'none'} set=${v => set({ people: v })}/></div>
         ${r && W !== 'none' && html`<label class="cell"><span>Take turns</span><input type="checkbox" checked=${f.assign_mode === 'rotate'} onChange=${e => set({ assign_mode: e.target.checked ? 'rotate' : 'fixed' })}/></label>`}`}
       ${W === 'none' && html`<div class="cell"><span>Due</span>${f.deadline ? html`<span class="row" style="gap:6px;flex:none"><input type="date" value=${f.deadline} onInput=${e => set({ deadline: e.target.value })}/><button type="button" class="icon" title="No due date" onClick=${() => set({ deadline: '', dt: '' })}>${I('x', 14)}</button></span>`

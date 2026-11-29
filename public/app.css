@@ -1287,3 +1287,11 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .pfilter button.on{background:none;opacity:1;box-shadow:0 0 0 2px var(--acc)}
 .pfilter button:active{transform:scale(.92)}
 .pfilter button{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;justify-content:center;flex:none}.pfilter button .avatar{margin:0}
+
+/* Project as one row like Mine / Everyone: equal widths (so the knob can slide), scrolls sideways when there are many */
+.hscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%;border-radius:999px}
+.hscroll::-webkit-scrollbar{display:none}
+.swn.projsw{display:grid;grid-template-columns:repeat(var(--n),minmax(104px,1fr));min-width:100%;width:max-content}
+.swn.projsw button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+
+.hscroll{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}

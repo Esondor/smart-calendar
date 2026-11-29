@@ -84,8 +84,10 @@ export const when = ms => ms ? `${dayLabel(ms)} ${hm(ms)}` : '';
 // little. opts: [value, label, { title, disabled }]; color: the knob's color for a value (Priority: green → red)
 export function SwitchN({ opts, value, set, wide = false, color = null, cls = '' }) {
   const i = Math.max(0, opts.findIndex(([v]) => v === value)), prev = useRef(i), dir = i > prev.current ? ' fwd' : i < prev.current ? ' back' : '';
-  useEffect(() => { prev.current = i; });
-  return html`<div class=${'swn' + dir + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} style=${{ '--n': opts.length, '--i': i, ...(color ? { '--kc': color(opts[i]?.[0]) } : {}) }}><i class="knob"></i>${opts.map(([v, l, o = {}], k) =>
+  const ref = useRef();
+  // in a row that scrolls sideways (many projects): the chosen one moves into view
+  useEffect(() => { if (prev.current !== i) ref.current?.querySelectorAll('button')[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); prev.current = i; });
+  return html`<div ref=${ref} class=${'swn' + dir + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} style=${{ '--n': opts.length, '--i': i, ...(color ? { '--kc': color(opts[i]?.[0]) } : {}) }}><i class="knob"></i>${opts.map(([v, l, o = {}], k) =>
     html`<button type="button" class=${k === i ? 'on' : ''} title=${o.title || null} disabled=${o.disabled || null} onClick=${() => set(v)}>${l}</button>`)}</div>`;
 }
 // quick add: one line → what it is. "Dentist tue 15:00 1h @Main St", "Tax return by fri 2h !!", "Call mum tomorrow 18-18:30",
