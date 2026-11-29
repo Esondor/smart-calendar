@@ -121,7 +121,7 @@ export function Wheel({ opts, value, set, w = 124 }) {
 }
 // a dial you turn up and down like the iOS picker: the row on the band is chosen, the others get smaller, fainter and
 // turned away. Drag or swipe, the mouse wheel (one row a notch), the arrow keys, or tap a row. opts: [value, label, color]
-const DR = 34;
+const DR = 32;   // a row of the project dial; three are in view
 export function Dial({ opts, value, set }) {
   const box = useRef(), idle = useRef(), cur = useRef(value);
   const at = v => Math.max(0, opts.findIndex(([x]) => x === v));

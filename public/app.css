@@ -1346,14 +1346,18 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 
 /* Project dial (task editor): turned up and down like the iOS picker, the chosen row on the band */
 .cell.dcell{align-items:center}
-.dial{position:relative;flex:0 1 240px;margin-left:auto;height:136px;outline:none;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.dial{position:relative;flex:0 1 240px;min-width:0;margin-left:auto;height:96px;outline:none;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 .dial:focus-visible .dlband{box-shadow:0 0 0 2px var(--acc-s)}
-.dlband{position:absolute;left:0;right:0;top:51px;height:34px;border-radius:10px;background:var(--fill);pointer-events:none}
-.dlcol{position:relative;height:136px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;perspective:300px;touch-action:pan-y;overscroll-behavior:contain}
+.dlband{position:absolute;left:0;right:0;top:32px;height:32px;border-radius:10px;background:var(--fill);pointer-events:none}
+.dlcol{position:relative;height:96px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;perspective:300px;touch-action:pan-y;overscroll-behavior:contain}
 .dlcol::-webkit-scrollbar{display:none}
-.dlpad{display:block;height:51px}
-.dli{display:flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 12px;scroll-snap-align:center;font-size:15px;cursor:pointer;white-space:nowrap;
+.dlpad{display:block;height:32px}
+.dli{display:flex;align-items:center;justify-content:center;gap:8px;height:32px;min-width:0;padding:0 12px;scroll-snap-align:center;font-size:15px;cursor:pointer;white-space:nowrap;
   transform:rotateX(calc(var(--d,0) * -24deg)) scale(calc(1 - var(--a,0) * .08));opacity:calc(1 - var(--a,0) * .3)}
 .dli span{overflow:hidden;text-overflow:ellipsis}
 .dli[data-mid="1"]{font-weight:600}
 .dli .dot{width:9px;height:9px;border-radius:50%;flex:none}
+
+/* the dial keeps to its side: the label keeps its room, long names are shortened */
+.cell.dcell>span:first-child{flex:none;margin-right:14px}
+.dial{-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
