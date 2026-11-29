@@ -1261,3 +1261,19 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .avstage canvas:active{cursor:grabbing}
 .avtools{display:flex;align-items:center;gap:12px}.avtools input[type=range]{flex:1;accent-color:var(--acc);background:none;padding:0}
 .avtools .icon:first-child .ic{transform:scaleX(-1)}
+
+/* liquid switch: the knob is its own element; moving right its right edge leads and the left follows (and back the
+   other way), both with a little overshoot, so it stretches toward the choice and settles there */
+.swn::before{display:none}
+.swn .knob{position:absolute;top:3px;bottom:3px;border-radius:999px;background:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;
+  left:calc(3px + (100% - 6px) / var(--n) * var(--i));right:calc(3px + (100% - 6px) / var(--n) * (var(--n) - 1 - var(--i)));
+  transition:left .46s cubic-bezier(.3,1.35,.45,1),right .46s cubic-bezier(.3,1.35,.45,1)}
+.swn.fwd .knob{transition-delay:.09s,0s}
+.swn.back .knob{transition-delay:0s,.09s}
+.swn.wide{display:grid;width:100%}
+.swn button.on{transition:color .2s .08s}
+@media (prefers-reduced-motion:reduce){.swn .knob{transition:none}}
+/* sheets with a mode switch (task, appointment) keep one height: switching never makes them jump */
+.modal.fixh{min-height:min(640px,86vh);display:flex;flex-direction:column}
+@media (max-width:860px){.modal.fixh{height:92dvh;max-height:92dvh;min-height:0}}
+.modal.fixh .acts{margin-top:auto}

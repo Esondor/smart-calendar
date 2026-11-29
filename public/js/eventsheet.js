@@ -209,11 +209,15 @@ export function hoursAt(ms) {
 }
 export const lastUsed = (k, v) => { try { if (v === undefined) return localStorage.getItem('last-' + k); if (v != null && v !== '') localStorage.setItem('last-' + k, String(v)); } catch {} return null; };
 // several choices in one: the knob slides to the one picked
-export const SwitchN = ({ opts, value, set }) => { const i = Math.max(0, opts.findIndex(([v]) => v === value));
-  return html`<div class="swn" style=${{ '--n': opts.length, '--i': i }}>${opts.map(([v, l], k) => html`<button type="button" class=${k === i ? 'on' : ''} onClick=${() => set(v)}>${l}</button>`)}</div>`; };
+// the knob is liquid: its leading edge goes first and the trailing one follows, both overshooting a little
+export function SwitchN({ opts, value, set, wide = false }) {
+  const i = Math.max(0, opts.findIndex(([v]) => v === value)), prev = useRef(i), dir = i > prev.current ? ' fwd' : i < prev.current ? ' back' : '';
+  useEffect(() => { prev.current = i; });
+  return html`<div class=${'swn' + dir + (wide ? ' wide' : '')} style=${{ '--n': opts.length, '--i': i }}><i class="knob"></i>${opts.map(([v, l], k) => html`<button type="button" class=${k === i ? 'on' : ''} onClick=${() => set(v)}>${l}</button>`)}</div>`;
+}
 // your hours to plan in: each set of hours, or all of them together ("All day": never at night)
 export const hoursOpts = (all = true) => [...Object.keys(S.state.settings?.hours || { work: 1, personal: 1 }).map(n => [n, cap(n)]), ...(all ? [['all', 'All day']] : [])];
-export const Switch2 = ({ a, b, right, set }) => html`<button type="button" class=${'sw2' + (right ? ' r' : '')} onClick=${() => set(!right)}><span>${a}</span><span>${b}</span></button>`;
+export const Switch2 = ({ a, b, right, set }) => html`<${SwitchN} wide opts=${[[false, a], [true, b]]} value=${!!right} set=${set}/>`;
 export const DateTime = ({ d, t, setD, setT, empty }) => html`<div class="dt"><input type="date" value=${d} onInput=${e => setD(e.target.value)}/>${!empty && html`<div class="tm"><input class="t24" value=${t} placeholder="--:--" onChange=${e => setT(n24(e.target.value) || '')}/></div>`}</div>`;
 export async function newAppointment(at = null, end = null, pre = {}) {
   const cals = googleCals(), names = Object.keys(S.state.settings?.hours || { work: 1, personal: 1 });
@@ -236,7 +240,7 @@ export async function newAppointment(at = null, end = null, pre = {}) {
     // what is still missing: shown in red once you press Add
     const miss = new Set([!f.title.trim() && 'title', plan && f.win && !f.days.length && 'days', plan && f.win && f.we <= f.ws && 'between', plan && e && e <= s && 'due',
       !plan && (f.all_day ? f.ed < f.sd : !(e > s)) && 'end'].filter(Boolean)), ok = !miss.size, bad = k => f.tried && miss.has(k) ? ' bad' : '';
-    return html`<div class="modal sm appt"><input type="text" class=${'ttl' + bad('title')} placeholder="Title" value=${f.title} onInput=${x => set({ title: x.target.value })}/>
+    return html`<div class="modal sm appt fixh"><input type="text" class=${'ttl' + bad('title')} placeholder="Title" value=${f.title} onInput=${x => set({ title: x.target.value })}/>
       ${(cals.length > 0 || W.length > 0) && html`<div style="margin-top:12px"><${Switch2} a="Time" b="Planned" right=${plan} set=${v => set({ plan: v })}/></div>`}
       <div class="box" style="margin-top:12px">
         ${ppl?.length > 0 && html`<div class="cell ncell"><span>With</span><div class="chips">${ppl.map(u => html`<button type="button" class=${'chipb' + (W.includes(u.id) ? ' on' : '')} onClick=${() => setF(p => { const w = p.with || []; return { ...p, with: w.includes(u.id) ? w.filter(x => x !== u.id) : [...w, u.id] }; })}>${u.name}</button>`)}</div></div>`}

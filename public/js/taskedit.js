@@ -94,7 +94,7 @@ function Editor({ task, opts, close }) {
     ${r && html`<div class="cell"><div class="seg dows">${[1, 2, 3, 4, 5, 6, 0].map(d => html`<button type="button" class=${(r.days || []).includes(d) ? 'on' : ''} onClick=${() => setR({ days: (r.days || []).includes(d) ? r.days.filter(x => x !== d) : [...(r.days || []), d] })}>${DN[d].slice(0, 2)}</button>`)}</div>
         <select value=${r.window || 'any'} onChange=${e => setR({ window: e.target.value })}><option value="any">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></div>`}`;
 
-  return html`<div class="modal tedit" onKeyDown=${e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save(); }}>
+  return html`<div class="modal tedit fixh" onKeyDown=${e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save(); }}>
     <input type="text" class=${'ttl' + (tried && !f.title.trim() ? ' bad' : '')} placeholder="Title" aria-label="Title" value=${f.title} onInput=${e => set({ title: e.target.value })} onKeyDown=${e => { if (e.key === 'Enter' && isNew) save(); }}
       ref=${el => el && isNew && !el.dataset.f && matchMedia('(pointer:fine)').matches && (el.dataset.f = 1, setTimeout(() => el.focus(), 60))}/>
     ${status}
