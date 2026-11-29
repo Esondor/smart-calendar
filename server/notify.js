@@ -67,7 +67,16 @@ export async function notifyTick(now = Date.now()) {
       for (const e of soon.filter(e => e.blocks && e.timed && !hid.has(e.id) && e.start > now && e.start - now <= lead))
         if (once(`event:${u.id}:${e.calendar_id}:${e.ext_id}:${e.start}`)) { const join = joinLink(e);
           await notify(u.id, 'event', { title: `${hm(minOfDay(e.start))} · ${e.title}`, body: [`${hm(minOfDay(e.start))}–${hm(minOfDay(e.end))}`, e.location, e.cal].filter(Boolean).join(' · '), tag: 'event-' + e.id, url: '/#/now',
-            ...(join ? { join, actions: [{ action: 'join', title: 'Join' }], mailExtra: 'Join: ' + join } : {}) }); }
+            event: e.id, actions: [...(join ? [{ action: 'join', title: 'Join' }] : []), { action: 'track', title: 'Start' }], ...(join ? { join, mailExtra: 'Join: ' + join } : {}) }); }
+    }
+    // the task you are working on reaches its planned end: Done, 30 more minutes or Pause, right from the notification
+    if (on('start') && act) {
+      const a = get('SELECT * FROM active WHERE user_id = ?', u.id), key = a && (a.period ? `${a.task_id}@${a.period}` : String(a.task_id));
+      const b = a && plan.blocks.find(x => x.key === key && x.s <= now && x.e > now);
+      const t = b && plan.units[key]?.t;
+      if (t && b.e - now <= 60000 && once(`end:${u.id}:${key}:${b.e}`))
+        await notify(u.id, 'start', { title: `${t.title} · planned end`, body: `${hm(minOfDay(b.e))} · ${t.p_name}`, tag: 'running', url: '/#/now', key,
+          actions: [{ action: 'done', title: 'Done' }, { action: 'more', title: '+30 min' }, { action: 'pause', title: 'Pause' }] });
     }
     const morning = n.morning || '07:30', today = isoDate(now);
     // deadlines today or tomorrow, and overdue tasks

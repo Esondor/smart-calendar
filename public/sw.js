@@ -1,5 +1,5 @@
 // Service worker: web push + notification actions + offline shell
-const SHELL = 'sc-shell-v3';
+const SHELL = 'sc-shell-v4';
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/app.css', '/icon.svg'])).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
@@ -17,6 +17,11 @@ self.addEventListener('notificationclick', e => {
   if (e.action === 'start' && d.key) { const [task, period] = d.key.split('@'); e.waitUntil(api('/api/timer/start', { task: +task, period: +(period || 0) })); return; }
   if ((e.action === 'clash-work' || e.action === 'clash-mine') && d.clash) { e.waitUntil(api('/api/clashes', { key: d.clash, choice: e.action === 'clash-mine' ? 'mine' : 'work' })); return; }
   if (e.action === 'join' && d.join && /^https:\/\//.test(d.join)) { e.waitUntil(self.clients.openWindow(d.join)); return; }
+  // the running task: done, 30 more minutes, pause; an appointment: start tracking it
+  if (e.action === 'done' && d.key) { const [task, period] = d.key.split('@'); e.waitUntil(api(`/api/tasks/${task}/done`, { period: +(period || 0), done: true })); return; }
+  if (e.action === 'more' && d.key) { const [task] = d.key.split('@'); e.waitUntil(api('/api/timer/more', { task: +task, minutes: 30 })); return; }
+  if (e.action === 'pause') { e.waitUntil(api('/api/timer/stop', {})); return; }
+  if (e.action === 'track' && d.event) { e.waitUntil(api(`/api/events/${d.event}/start`, {})); return; }
   if (e.action === 'later' && d.key) { const [task, period] = d.key.split('@'); e.waitUntil(api(`/api/tasks/${task}/postpone`, { period: +(period || 0), until: Date.now() + 3600e3 })); return; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => new URL(x.url).origin === location.origin);
