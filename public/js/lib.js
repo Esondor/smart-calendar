@@ -150,7 +150,7 @@ export function DurDial({ value, set }) {
   const L = DURS.includes(+value) ? DURS : [...DURS, +value].sort((a, b) => a - b);
   return html`<${Wheel} cls="watch" w=${58} opts=${L.map(m => [m, durTxt(m)])} value=${+value} set=${set}/>`;
 }
-// a day as in the menu bar app: the day, the month and the year stacked; a tap opens the usual date picker.
+// a day stacked beside its time: year above, the day on a dial in line with hour and minute, month below; a tap opens the date picker.
 // Beside it the time on two small dials (hours, minutes in 5s); optT: no time is a choice too ("–")
 const MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 // the day on a dial too: swipe up or down for a day earlier or later (the mouse wheel and arrow keys likewise); a tap on it
@@ -163,9 +163,11 @@ export function DayChip({ d, set, min }) {
   const from = +new Date(anchor.current + 'T12:00') - 90 * 864e5, lo = min ? +new Date(min + 'T12:00') : -Infinity;
   const opts = [];
   for (let k = 0; k <= 180; k++) { const t = from + k * 864e5; if (t < lo - 3600e3) continue; const x = new Date(t), iso = isoD(t);
-    opts.push([iso, html`<span class="dstack"><b>${x.getDate()}</b><i>${MONS[x.getMonth()]}</i><i>’${String(x.getFullYear()).slice(2)}</i></span>`]); }
+    opts.push([iso, String(x.getDate())]); }
   const open = () => { const i = pick.current; if (!i) return; try { i.showPicker ? i.showPicker() : i.click(); } catch { i.focus(); i.click(); } };
-  return html`<div class="dchip">${d ? html`<${Dial} rows=${1} h=${72} cls="dday" opts=${opts} value=${d} set=${set} onTap=${open}/>` : html`<button type="button" class="dnone" onClick=${open}>–</button>`}
+  const sel = d ? new Date(d + 'T12:00') : null, mon = sel && MONS[sel.getMonth()].charAt(0) + MONS[sel.getMonth()].slice(1).toLowerCase();
+  // stacked: year, the day (on its dial, in line with hour and minute), month
+  return html`<div class="dchip">${d ? html`<span class="dmy" onClick=${open}>${sel.getFullYear()}</span><${Dial} rows=${1} h=${24} cls="dday" opts=${opts} value=${d} set=${set} onTap=${open}/><span class="dmy" onClick=${open}>${mon}</span>` : html`<button type="button" class="dnone" onClick=${open}>–</button>`}
     <input type="date" ref=${pick} class="dpick" value=${d || ''} min=${min || null} tabIndex="-1" aria-label="Day" onInput=${e => e.target.value && set(e.target.value)}/></div>`;
 }
 export function TimeDials({ t, set, optT = false }) {

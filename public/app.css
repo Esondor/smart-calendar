@@ -1426,3 +1426,40 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .dchip .dstack i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
 .dchip .dpick{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;min-height:0!important}
 .dchip .dnone{width:48px;height:72px;background:none;color:var(--muted);font-size:22px;justify-content:center}
+
+/* the day on a dial of the same rows as the time: the chosen day, hour and minute on one line */
+.dchip{width:auto;height:72px}
+.dchip .dial.dday{width:auto;min-width:64px;-webkit-mask-image:none;mask-image:none}
+.dchip .dial.dday .dlband{display:block;border-radius:8px}
+.dchip .dial.dday .dli{font-size:17px;font-weight:500;white-space:nowrap;padding:0 6px}
+.dchip .dial.dday .dli[data-mid="1"]{font-weight:700}
+.dchip .dnone{width:64px;height:72px}
+.dtn{gap:4px}
+
+/* compact enough for Start and End side by side on a phone (about 135 px each) */
+.dchip .dial.dday{width:60px;min-width:60px}
+.dchip .dial.dday .dli{font-size:15px;padding:0 2px}
+.dial.tdl{width:32px}
+.dial.tdl .dli{font-size:17px}
+.tdials{gap:0}.tdials .tcol{font-size:16px;margin:0 1px}
+.dtn{gap:2px}
+.appt .cell.two{gap:10px}
+
+/* "Nov 28 2026": the day number on a dial like hour and minute, month and year beside it at mid-height */
+.dchip{display:flex;align-items:center;gap:3px;width:auto}
+.dchip .dmy{font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.dchip .dial.dday{width:30px;min-width:30px}
+.dchip .dial.dday .dli{font-size:17px;padding:0}
+.dial.tdl{width:30px}
+/* Start and End / Due side by side when they fit, else one below the other */
+.appt .cell.two{flex-wrap:wrap!important;gap:10px 18px}
+.appt .cell.two>div{flex:1 1 auto;min-width:min-content}
+.dchip{flex-direction:row!important;height:72px}
+.dchip .dmy{line-height:72px}
+
+/* stacked: year, day (in line with the chosen hour and minute), month; each a row of the time's dials */
+.dchip{flex-direction:column!important;justify-content:center;gap:0;width:48px;height:72px}
+.dchip .dmy{line-height:24px;height:24px;font-size:12px;text-align:center}
+.dchip .dial.dday{width:48px;min-width:48px;height:24px}
+.dchip .dial.dday .dlband{display:none}
+.dchip .dial.dday .dli{font-size:19px;font-weight:700}
