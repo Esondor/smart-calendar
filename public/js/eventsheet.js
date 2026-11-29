@@ -1,6 +1,6 @@
 // The sheet of a calendar event (Calendar and Now): title, day, time, calendar; whether it blocks, travel time;
 // the times it may be moved to (an hours set, e.g. a doctor's opening hours) and buttons to move it to the next free time.
-import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN, DayChip, TimeDials, DurDial } from './lib.js';
 export { SwitchN };
 import { I } from './icons.js';
 
@@ -213,7 +213,7 @@ export const lastUsed = (k, v) => { try { if (v === undefined) return localStora
 // your hours to plan in: each set of hours, or all of them together ("All day": never at night)
 export const hoursOpts = (all = true) => [...Object.keys(S.state.settings?.hours || { work: 1, personal: 1 }).map(n => [n, cap(n)]), ...(all ? [['all', 'All day']] : [])];
 export const Switch2 = ({ a, b, right, set }) => html`<${SwitchN} wide opts=${[[false, a], [true, b]]} value=${!!right} set=${set}/>`;
-export const DateTime = ({ d, t, setD, setT, empty }) => html`<div class="dt"><input type="date" value=${d} onInput=${e => setD(e.target.value)}/>${!empty && html`<div class="tm"><input class="t24" value=${t} placeholder="--:--" onChange=${e => setT(n24(e.target.value) || '')}/></div>`}</div>`;
+export const DateTime = ({ d, t, setD, setT, empty, min, optT }) => html`<div class="dtn"><${DayChip} d=${d} set=${setD} min=${min}/>${!empty && html`<${TimeDials} t=${t} set=${setT} optT=${optT}/>`}</div>`;
 export async function newAppointment(at = null, end = null, pre = {}) {
   const cals = googleCals(), names = Object.keys(S.state.settings?.hours || { work: 1, personal: 1 });
   const t0 = at || Math.ceil(Date.now() / 300000) * 300000, t1 = end && end > t0 ? end : t0 + 3600e3;
@@ -241,8 +241,8 @@ export async function newAppointment(at = null, end = null, pre = {}) {
         ${ppl?.length > 0 && html`<div class="cell ncell"><span>With</span><div class="chips">${ppl.map(u => html`<button type="button" class=${'chipb' + (W.includes(u.id) ? ' on' : '')} onClick=${() => setF(p => { const w = p.with || []; return { ...p, with: w.includes(u.id) ? w.filter(x => x !== u.id) : [...w, u.id] }; })}>${u.name}</button>`)}</div></div>`}
         <div class=${'cell two' + bad('due') + bad('end')}><div><span class="lbl">Start</span><${DateTime} d=${f.sd} t=${f.st} empty=${!plan && f.all_day} setD=${v => setStart({ sd: v })} setT=${v => setStart({ st: v || f.st })}/></div>
           <div><span class="lbl">${plan ? 'Due' : 'End'}${plan && f.dd && html`<button type="button" class="icon" title="No due date" onClick=${() => set({ dd: '', dt: '' })}>${I('x', 13)}</button>`}</span>${plan
-            ? html`<div class="dt">${f.dd ? html`<input type="date" value=${f.dd} min=${f.sd} onInput=${x => set({ dd: x.target.value })}/><div class="tm"><input class="t24" value=${f.dt} placeholder="--:--" onChange=${x => set({ dt: n24(x.target.value) || '' })}/></div>`
-              : html`<button type="button" class="none" onClick=${() => set({ dd: f.sd })}>None</button>`}</div>`
+            ? (f.dd ? html`<${DateTime} d=${f.dd} t=${f.dt} min=${f.sd} optT setD=${v => set({ dd: v })} setT=${v => set({ dt: v })}/>`
+              : html`<button type="button" class="none" onClick=${() => set({ dd: f.sd })}>None</button>`)
             : html`<${DateTime} d=${f.ed} t=${f.et} empty=${f.all_day} setD=${v => set({ ed: v })} setT=${v => set({ et: v || f.et })}/>`}</div></div>
         ${!plan && W.length > 0 && av && html`<div class=${'cell avail' + (av.busy.length || av.meBusy ? ' no' : '')}><span>${av.busy.length || av.meBusy ? [av.meBusy && 'You', ...av.busy.map(nameOf)].filter(Boolean).join(', ') + (av.busy.length + (av.meBusy ? 1 : 0) > 1 ? ' are' : ' is') + ' busy then' : 'Everyone is free'}</span>
           <button type="button" class="ghost" onClick=${findTimes}>Find Times</button></div>`}
@@ -252,7 +252,7 @@ export async function newAppointment(at = null, end = null, pre = {}) {
           <label class="cell"><span>All day</span><input type="checkbox" checked=${f.all_day} onChange=${x => set({ all_day: x.target.checked, block: !x.target.checked, ed: x.target.checked ? f.sd : f.ed })}/></label>
           <label class="cell"><span>Blocks time</span><input type="checkbox" checked=${f.block} onChange=${x => set({ block: x.target.checked })}/></label>`
         : html`
-          <div class="cell"><span>Takes</span><${Duration} value=${f.minutes} set=${m => set({ minutes: m })}/></div>
+          <div class="cell ncell"><span>Takes</span><${DurDial} value=${f.minutes} set=${m => set({ minutes: m })}/></div>
           <label class="cell"><span>Certain time window</span><input type="checkbox" checked=${f.win} onChange=${x => set({ win: x.target.checked })}/></label>
           ${f.win ? html`<div class=${'cell' + bad('between')}><span>Between</span><span class="row" style="gap:6px;flex:none"><input class="t24" value=${f.ws} onChange=${x => set({ ws: n24(x.target.value) || f.ws })}/>–<input class="t24" value=${f.we} onChange=${x => set({ we: n24(x.target.value) || f.we })}/></span></div>
             <div class=${'cell' + bad('days')}><div class="seg days">${WD.map(([d, l]) => html`<button type="button" class=${f.days.includes(d) ? 'on' : ''} onClick=${() => set({ days: f.days.includes(d) ? f.days.filter(x => x !== d) : [...f.days, d] })}>${l}</button>`)}</div></div>`

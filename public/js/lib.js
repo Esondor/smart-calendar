@@ -99,7 +99,7 @@ export function SwitchN({ opts, value, set, wide = false, color = null, cls = ''
 }
 // one line you turn like the iOS time picker, sideways: drag or swipe and the one that stops in the middle is chosen; its
 // neighbours get smaller, fainter and turned away. Desktop: ‹ › at the ends, the mouse wheel, the arrow keys.
-export function Wheel({ opts, value, set, w = 124 }) {
+export function Wheel({ opts, value, set, w = 124, cls = '' }) {
   const box = useRef(), idle = useRef(), cur = useRef(value), [shown, setShown] = useState(value);
   const idx = Math.max(0, opts.findIndex(([v]) => v === shown));
   const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollLeft + el.clientWidth / 2;
@@ -113,7 +113,7 @@ export function Wheel({ opts, value, set, w = 124 }) {
   const step = d => go(Math.max(0, Math.min(opts.length - 1, idx + d)));
   const wheel = e => { const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(d) < 4) return; e.preventDefault();
     const now = Date.now(); if (now - (wheel.t || 0) < 140) return; wheel.t = now; step(d > 0 ? 1 : -1); };
-  return html`<div class="wheelw" tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } }}>
+  return html`<div class=${'wheelw' + (cls ? ' ' + cls : '')} tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } }}>
     <button type="button" class="wa" aria-label="Previous" disabled=${idx === 0} onClick=${() => step(-1)}>‹</button>
     <div class="wheel" ref=${box} style=${{ '--w': w + 'px' }} onScroll=${scrolled} onWheel=${wheel}>
       <i class="wpad"></i>${opts.map(([v, l], k) => html`<button type="button" class="wi" title=${l} onClick=${() => go(k)}>${l}</button>`)}<i class="wpad"></i></div>
@@ -138,6 +138,29 @@ export function Dial({ opts, value, set, rows = 3, h = DR, cls = '' }) {
   return html`<div class=${'dial' + (cls ? ' ' + cls : '')} style=${{ '--dr': h + 'px', '--rows': rows }} tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }}>
     <i class="dlband"></i><div class="dlcol" ref=${box} onScroll=${scrolled} onWheel=${wheel}><i class="dlpad"></i>
       ${opts.map(([v, l, c], k) => html`<div class="dli" onClick=${() => go(k)}>${c && html`<i class="dot" style=${{ background: c }}></i>`}<span>${l}</span></div>`)}<i class="dlpad"></i></div></div>`;
+}
+// how long: a dial you turn sideways like a watch's crown (5 min … 8 h), ticks above the values
+const DURS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
+const durTxt = m => m < 60 ? m + 'm' : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}` : m / 60 + 'h';
+export function DurDial({ value, set }) {
+  const L = DURS.includes(+value) ? DURS : [...DURS, +value].sort((a, b) => a - b);
+  return html`<${Wheel} cls="watch" w=${58} opts=${L.map(m => [m, durTxt(m)])} value=${+value} set=${set}/>`;
+}
+// a day as in the menu bar app: the day, the month and the year stacked; a tap opens the usual date picker.
+// Beside it the time on two small dials (hours, minutes in 5s); optT: no time is a choice too ("–")
+const MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+export function DayChip({ d, set, min }) {
+  const [y, m, dd] = (d || '').split('-');
+  return html`<label class="dchip" title=${d}>${d ? html`<b>${+dd}</b><i>${MONS[+m - 1]}</i><i>’${y.slice(2)}</i>` : html`<i>–</i>`}
+    <input type="date" value=${d || ''} min=${min || null} aria-label="Day" onClick=${e => { try { e.target.showPicker?.(); } catch {} }} onInput=${e => e.target.value && set(e.target.value)}/></label>`;
+}
+export function TimeDials({ t, set, optT = false }) {
+  const [h, m] = /^\d\d:\d\d$/.test(t || '') ? t.split(':').map(Number) : [null, 0];
+  const H = [...(optT ? [['', '–']] : []), ...Array.from({ length: 24 }, (_, i) => [i, String(i).padStart(2, '0')])];
+  const Ms = Array.from({ length: 12 }, (_, i) => i * 5), M = (Ms.includes(m) ? Ms : [...Ms, m].sort((a, b) => a - b)).map(x => [x, String(x).padStart(2, '0')]);
+  const out = (hh, mm) => set(hh === '' || hh == null ? '' : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+  return html`<div class="tdials"><${Dial} rows=${3} h=${22} cls="tdl" opts=${H} value=${h == null ? '' : h} set=${v => out(v, m)}/>
+    ${h != null && html`<span class="tcol">:</span><${Dial} rows=${3} h=${22} cls="tdl" opts=${M} value=${m} set=${v => out(h, v)}/>`}</div>`;
 }
 // a time as on iOS: hours and minutes on two wheels you scroll, the chosen row on a band
 const ROW = 40;

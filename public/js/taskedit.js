@@ -1,4 +1,4 @@
-import { html, useState, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Dial } from './lib.js';
+import { html, useState, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Dial, DurDial } from './lib.js';
 import { I } from './icons.js';
 import { moveDialog } from './now.js';
 import { PlaceInput, googleCals, SwitchN, hoursOpts, atTime, Duration, hoursAt, lastUsed, DateTime } from './eventsheet.js';
@@ -80,7 +80,7 @@ function Editor({ task, opts, close }) {
     : html`<div class="sched late">${I('warn', 15)}No free time available</div>`;
 
   const ord = proj && (proj.meta?.ordered ?? proj.kind === 'outline');
-  const dueCell = (label = 'Due') => html`<div><span class="lbl">${label}${f.deadline && html`<button type="button" class="icon" title="No due date" onClick=${() => set({ deadline: '', dt: '' })}>${I('x', 13)}</button>`}</span><div class="dt">${f.deadline ? html`<input type="date" value=${f.deadline} min=${W === 'auto' ? f.start_after || '' : ''} onInput=${e => set({ deadline: e.target.value })}/><div class="tm"><input class="t24" value=${f.dt} placeholder="--:--" onChange=${e => set({ dt: n24(e.target.value) || '' })}/></div>`
+  const dueCell = (label = 'Due') => html`<div><span class="lbl">${label}${f.deadline && html`<button type="button" class="icon" title="No due date" onClick=${() => set({ deadline: '', dt: '' })}>${I('x', 13)}</button>`}</span><div class="dt">${f.deadline ? html`<${DateTime} d=${f.deadline} t=${f.dt} min=${W === 'auto' ? f.start_after || '' : ''} optT setD=${v => set({ deadline: v })} setT=${v => set({ dt: v })}/>`
     : html`<button type="button" class="none" onClick=${() => set({ deadline: (W === 'auto' && f.start_after) || isoDate(Date.now()) })}>None</button>`}</div></div>`;
   const priCell = html`<div class="cell ncell"><span>Priority</span><${SwitchN} wide cls="pri" opts=${[3, 2, 1, 0].map(i => [i, PRI[i]])} value=${+f.priority} color=${priColor} set=${v => set({ priority: v })}/></div>`;
   const placeCell = html`<div class=${'cell' + (tried && needPlace ? ' bad' : '')}><span>Place</span>${proj?.places ? html`<${SwitchN} opts=${proj.places.map(pl => [pl.toLowerCase(), pl])} value=${(f.location || '').toLowerCase()} set=${v => set({ location: proj.places.find(pl => pl.toLowerCase() === v) })}/>`
@@ -107,8 +107,8 @@ function Editor({ task, opts, close }) {
         : html`<button type="button" class="none duebtn" onClick=${() => set({ deadline: isoDate(Date.now()) })}>None</button>`}</div>${priCell}`}
       ${W === 'fixed' && html`<div class=${'cell two' + (tried && fixBad ? ' bad' : '')}><div><span class="lbl">Start</span><${DateTime} d=${f.fd} t=${f.ft} setD=${v => setFixStart({ fd: v })} setT=${v => setFixStart({ ft: v || f.ft })}/></div>
         <div><span class="lbl">End</span><${DateTime} d=${f.ed} t=${f.et} setD=${v => set({ ed: v })} setT=${v => set({ et: v || f.et })}/></div></div>`}
-      ${W === 'auto' && html`<div class="cell"><span>Takes</span><${Duration} value=${+f.duration} set=${m => set({ duration: m })}/></div>
-        <div class="cell two"><div><span class="lbl">Start</span><div class="dt">${f.start_after ? html`<input type="date" value=${f.start_after} onInput=${e => set({ start_after: e.target.value })}/><div class="tm"><input class="t24" value=${f.st} placeholder="--:--" onChange=${e => set({ st: n24(e.target.value) || '' })}/></div>`
+      ${W === 'auto' && html`<div class="cell ncell"><span>Takes</span><${DurDial} value=${+f.duration} set=${m => set({ duration: m })}/></div>
+        <div class="cell two"><div><span class="lbl">Start</span><div class="dt">${f.start_after ? html`<${DateTime} d=${f.start_after} t=${f.st} optT setD=${v => set({ start_after: v })} setT=${v => set({ st: v })}/>`
           : html`<button type="button" class="none" onClick=${() => set({ start_after: isoDate(Date.now()), st: hm(Math.ceil(Date.now() / 300000) * 300000) })}>Now</button>`}</div></div>${dueCell()}</div>
         ${!f.win && html`<div class="cell"><span>In</span><${SwitchN} opts=${hoursOpts()} value=${f.schedule || proj?.schedule || 'work'} set=${v => set({ schedule: v })}/></div>`}
         ${priCell}

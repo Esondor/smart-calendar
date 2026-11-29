@@ -1373,3 +1373,24 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .dial.one .dli{font-size:13px;font-weight:600}
 .dial.one .dli:not([data-mid="1"]){opacity:.35}
 .filters .frow .dial{flex:1;margin-left:0}
+
+/* a day as in the menu bar app (day, month, year stacked; a tap opens the date picker) and the time on two small dials */
+.dtn{display:flex;align-items:center;gap:8px}
+.dchip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:66px;flex:none;border-radius:12px;background:var(--fill);cursor:pointer;line-height:1.05}
+.dchip b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.dchip i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+.dchip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0!important;padding:0;border:0}
+.tdials{display:flex;align-items:center;gap:2px}
+.tdials .tcol{font-weight:700;color:var(--muted)}
+.dial.tdl{flex:none;width:46px;margin:0}
+.dial.tdl .dli{font-size:15px;font-variant-numeric:tabular-nums;padding:0}
+.dial.tdl .dlband{border-radius:8px}
+/* Start and Due / End: side by side when there is room, else one below the other */
+.appt .cell.two{display:flex!important;flex-wrap:wrap;gap:10px 18px;align-items:flex-start}
+.appt .cell.two>div{flex:1 1 170px}
+.appt .cell.two .lbl{margin-bottom:6px}
+/* how long: turned like a watch's crown */
+.wheelw.watch .wheel{background:var(--fill);padding:2px 0}
+.wheelw.watch .wi{font-size:13px;padding:14px 2px 6px;position:relative}
+.wheelw.watch .wi::before{content:"";position:absolute;top:4px;left:50%;width:2px;height:7px;margin-left:-1px;border-radius:1px;background:currentColor;opacity:.45}
+.wheelw.watch .wi::after{content:"";position:absolute;top:5px;left:25%;width:1px;height:4px;background:currentColor;opacity:.25;box-shadow:calc(var(--w,58px) / 2) 0 0 currentColor}
