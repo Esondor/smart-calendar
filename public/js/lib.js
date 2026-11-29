@@ -164,10 +164,18 @@ export function DayChip({ d, set, min }) {
   const opts = [];
   for (let k = 0; k <= 180; k++) { const t = from + k * 864e5; if (t < lo - 3600e3) continue; const x = new Date(t), iso = isoD(t);
     opts.push([iso, String(x.getDate())]); }
-  const open = () => { const i = pick.current; if (!i) return; try { i.showPicker ? i.showPicker() : i.click(); } catch { i.focus(); i.click(); } };
+  const open = () => { if (drag.current?.moved) return; const i = pick.current; if (!i) return; try { i.showPicker ? i.showPicker() : i.click(); } catch { i.focus(); i.click(); } };
+  // the whole block can be dragged (year and month too, not only the day): a row's height (24 px) up or down is a day
+  const drag = useRef(null), shift = (iso, n) => isoD(+new Date(iso + 'T12:00') + n * 864e5);
+  const down = e => { if (!d || e.target.closest('.dial')) return; drag.current = { y: e.clientY, base: d, n: 0, moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const move = e => { const g = drag.current; if (!g) return; const n = Math.round((g.y - e.clientY) / 24); if (Math.abs(g.y - e.clientY) > 6) g.moved = true;
+    if (n !== g.n) { g.n = n; const v = shift(g.base, n); if (!min || v >= min) set(v); } };
+  const up = () => { const g = drag.current; setTimeout(() => { if (drag.current === g) drag.current = null; }, 0); };
+  const wheel = e => { if (!d || e.target.closest('.dial') || Math.abs(e.deltaY) < 4) return; e.preventDefault(); const now = Date.now(); if (now - (wheel.t || 0) < 120) return; wheel.t = now;
+    const v = shift(d, e.deltaY > 0 ? 1 : -1); if (!min || v >= min) set(v); };
   const sel = d ? new Date(d + 'T12:00') : null, mon = sel && MONS[sel.getMonth()].charAt(0) + MONS[sel.getMonth()].slice(1).toLowerCase();
   // stacked: year, the day (on its dial, in line with hour and minute), month
-  return html`<div class="dchip">${d ? html`<span class="dmy" onClick=${open}>${sel.getFullYear()}</span><${Dial} rows=${1} h=${24} cls="dday" opts=${opts} value=${d} set=${set} onTap=${open}/><span class="dmy" onClick=${open}>${mon}</span>` : html`<button type="button" class="dnone" onClick=${open}>–</button>`}
+  return html`<div class="dchip" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onWheel=${wheel}>${d ? html`<span class="dmy" onClick=${open}>${sel.getFullYear()}</span><${Dial} rows=${1} h=${24} cls="dday" opts=${opts} value=${d} set=${set} onTap=${open}/><span class="dmy" onClick=${open}>${mon}</span>` : html`<button type="button" class="dnone" onClick=${open}>–</button>`}
     <input type="date" ref=${pick} class="dpick" value=${d || ''} min=${min || null} tabIndex="-1" aria-label="Day" onInput=${e => e.target.value && set(e.target.value)}/></div>`;
 }
 export function TimeDials({ t, set, optT = false }) {

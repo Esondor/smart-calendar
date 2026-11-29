@@ -1463,3 +1463,4 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .dchip .dial.dday{width:48px;min-width:48px;height:24px}
 .dchip .dial.dday .dlband{display:none}
 .dchip .dial.dday .dli{font-size:19px;font-weight:700}
+.dchip .dmy{touch-action:none;user-select:none;-webkit-user-select:none}
