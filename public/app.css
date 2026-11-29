@@ -1361,3 +1361,15 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 /* the dial keeps to its side: the label keeps its room, long names are shortened */
 .cell.dcell>span:first-child{flex:none;margin-right:14px}
 .dial{-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+
+/* the dial's size from its row height and rows in view (task editor: 3 rows; Tasks page: 1 row, as tall as Mine / Everyone) */
+.dial{height:calc(var(--dr,32px) * var(--rows,3))}
+.dlcol{height:calc(var(--dr,32px) * var(--rows,3))}
+.dlband{top:calc(var(--dr,32px) * (var(--rows,3) - 1) / 2);height:var(--dr,32px)}
+.dlpad{height:calc(var(--dr,32px) * (var(--rows,3) - 1) / 2)}
+.dli{height:var(--dr,32px)}
+.dial.one{-webkit-mask-image:none;mask-image:none;border-radius:999px;background:var(--fill)}
+.dial.one .dlband{border-radius:999px;background:transparent}
+.dial.one .dli{font-size:13px;font-weight:600}
+.dial.one .dli:not([data-mid="1"]){opacity:.35}
+.filters .frow .dial{flex:1;margin-left:0}

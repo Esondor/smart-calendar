@@ -122,7 +122,8 @@ export function Wheel({ opts, value, set, w = 124 }) {
 // a dial you turn up and down like the iOS picker: the row on the band is chosen, the others get smaller, fainter and
 // turned away. Drag or swipe, the mouse wheel (one row a notch), the arrow keys, or tap a row. opts: [value, label, color]
 const DR = 32;   // a row of the project dial; three are in view
-export function Dial({ opts, value, set }) {
+export function Dial({ opts, value, set, rows = 3, h = DR, cls = '' }) {
+  const DR = h;   // a compact dial (rows 1) is as tall as a switch beside it
   const box = useRef(), idle = useRef(), cur = useRef(value);
   const at = v => Math.max(0, opts.findIndex(([x]) => x === v));
   const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollTop / DR;
@@ -134,7 +135,7 @@ export function Dial({ opts, value, set }) {
     const v = opts[Math.max(0, Math.min(opts.length - 1, Math.round(el.scrollTop / DR)))][0]; if (v !== cur.current) { cur.current = v; set(v); } }, 110); };
   const step = d => go(Math.max(0, Math.min(opts.length - 1, at(cur.current) + d)));
   const wheel = e => { if (Math.abs(e.deltaY) < 4) return; e.preventDefault(); const now = Date.now(); if (now - (wheel.t || 0) < 120) return; wheel.t = now; step(e.deltaY > 0 ? 1 : -1); };
-  return html`<div class="dial" tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }}>
+  return html`<div class=${'dial' + (cls ? ' ' + cls : '')} style=${{ '--dr': h + 'px', '--rows': rows }} tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }}>
     <i class="dlband"></i><div class="dlcol" ref=${box} onScroll=${scrolled} onWheel=${wheel}><i class="dlpad"></i>
       ${opts.map(([v, l, c], k) => html`<div class="dli" onClick=${() => go(k)}>${c && html`<i class="dot" style=${{ background: c }}></i>`}<span>${l}</span></div>`)}<i class="dlpad"></i></div></div>`;
 }
