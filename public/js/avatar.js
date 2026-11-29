@@ -78,7 +78,15 @@ function tiff(buf) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(id, 0, 0);
   return c;
 }
-export async function readImage(file) {
+// very large photos (24–48 MP from a phone's library) are scaled to 4096 px at most right away: iOS limits canvases, and the
+// editor stays quick; still far more than the 256 px picture needs
+function fit(img) {
+  const W = img.width, H = img.height, k = 4096 / Math.max(W, H); if (!(k < 1)) return img;
+  const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); img.close?.(); return c;
+}
+export async function readImage(file) { const im = await readImage0(file); return im && fit(im); }
+async function readImage0(file) {
   const e = ext(file);
   if (!RAW.test(e)) { const b = await bitmapOf(file); if (b) return b; }
   const buf = await file.arrayBuffer();
@@ -134,11 +142,17 @@ export function Cropper({ img, close }) {
 }
 
 export async function choosePicture() {
+  // the picker stays in the page until a file comes: iOS drops a detached one while it converts a photo from the library
+  // (taking a photo is quick enough, picking one is not), and then nothing would happen
   const file = await new Promise(res => { const i = document.createElement('input'); i.type = 'file';
-    i.accept = 'image/*,.heic,.heif,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.raf,.orf,.rw2,.pef,.srw'; i.onchange = () => res(i.files[0] || null); i.click(); });
+    i.accept = 'image/*,.heic,.heif,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.raf,.orf,.rw2,.pef,.srw';
+    i.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0'; document.body.appendChild(i);
+    const done = f => { res(f); setTimeout(() => i.remove(), 0); };
+    i.addEventListener('change', () => done(i.files?.[0] || null)); i.addEventListener('cancel', () => done(null)); i.click(); });
   if (!file) return;
   if (file.size > 120e6) return toast('Image too large');
-  const img = await readImage(file);
+  const slow = setTimeout(() => toast('Opening…', 8000), 400);
+  let img = null; try { img = await readImage(file); } catch { img = null; } finally { clearTimeout(slow); document.querySelectorAll('.toast').forEach(t => t.textContent === 'Opening…' && t.remove()); }
   if (!img) return toast(/\.(heic|heif)$/i.test(file.name) ? 'This browser cannot open HEIC: choose it in Safari, or as JPEG' : 'This image cannot be opened');
   const data = await openModal(close => html`<${Cropper} img=${img} close=${close}/>`);
   if (data) await setPicture(data);
