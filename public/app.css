@@ -1415,3 +1415,14 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .dial.tdl .dli[data-mid="1"]{font-weight:700}
 .tdials .tcol{font-size:18px}
 .appt .cell.two .lbl{height:20px;min-height:0;align-items:center}.appt .cell.two .lbl .icon{width:20px;height:20px;min-width:20px;min-height:20px}
+
+/* the day dial: no background, one day in view, swiped up / down a day at a time; the picker behind it for far dates */
+.dchip{background:none;width:48px;height:72px;overflow:visible}
+.dchip .dial.dday{width:48px;margin:0;-webkit-mask-image:none;mask-image:none}
+.dchip .dial.dday .dlband{display:none}
+.dchip .dial.dday .dli{padding:0;line-height:1.05;cursor:pointer}
+.dchip .dstack{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dchip .dstack b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.dchip .dstack i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+.dchip .dpick{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;min-height:0!important}
+.dchip .dnone{width:48px;height:72px;background:none;color:var(--muted);font-size:22px;justify-content:center}

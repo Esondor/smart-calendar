@@ -122,22 +122,26 @@ export function Wheel({ opts, value, set, w = 124, cls = '' }) {
 // a dial you turn up and down like the iOS picker: the row on the band is chosen, the others get smaller, fainter and
 // turned away. Drag or swipe, the mouse wheel (one row a notch), the arrow keys, or tap a row. opts: [value, label, color]
 const DR = 32;   // a row of the project dial; three are in view
-export function Dial({ opts, value, set, rows = 3, h = DR, cls = '' }) {
+export function Dial({ opts, value, set, rows = 3, h = DR, cls = '', onTap = null }) {
   const DR = h;   // a compact dial (rows 1) is as tall as a switch beside it
   const box = useRef(), idle = useRef(), cur = useRef(value);
   const at = v => Math.max(0, opts.findIndex(([x]) => x === v));
   const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollTop / DR;
     el.querySelectorAll('.dli').forEach((b, k) => { const d = Math.max(-3, Math.min(3, k - mid)); b.style.setProperty('--d', d.toFixed(3)); b.style.setProperty('--a', Math.abs(d).toFixed(3)); b.dataset.mid = Math.abs(d) < .5 ? '1' : ''; }); };
-  const go = (k, smooth = true) => box.current?.scrollTo({ top: k * DR, behavior: smooth ? 'smooth' : 'auto' });
+  // turned by the program (the value changed elsewhere, e.g. the end following the start): that is not a choice
+  const auto = useRef(0);
+  const go = (k, smooth = true, mine = false) => { if (!mine) auto.current = Date.now() + 700; box.current?.scrollTo({ top: k * DR, behavior: smooth ? 'smooth' : 'auto' }); };
   useLayoutEffect(() => { go(at(value), false); paint(); }, []);
   useEffect(() => { if (value !== cur.current) { cur.current = value; go(at(value)); } }, [value]);
-  const scrolled = () => { paint(); clearTimeout(idle.current); idle.current = setTimeout(() => { const el = box.current; if (!el) return;
+  // after a turn by the program, it settles exactly on its value (an interrupted slide can stop between two rows)
+  const settle = () => { const el = box.current; if (el && Math.abs(el.scrollTop - at(cur.current) * DR) > 1) { auto.current = Date.now() + 400; el.scrollTo({ top: at(cur.current) * DR, behavior: 'smooth' }); } };
+  const scrolled = () => { paint(); clearTimeout(idle.current); idle.current = setTimeout(() => { const el = box.current; if (!el) return; if (Date.now() < auto.current) { idle.current = setTimeout(settle, auto.current - Date.now() + 30); return; }
     const v = opts[Math.max(0, Math.min(opts.length - 1, Math.round(el.scrollTop / DR)))][0]; if (v !== cur.current) { cur.current = v; set(v); } }, 110); };
-  const step = d => go(Math.max(0, Math.min(opts.length - 1, at(cur.current) + d)));
+  const step = d => go(Math.max(0, Math.min(opts.length - 1, at(cur.current) + d)), true, true);
   const wheel = e => { if (Math.abs(e.deltaY) < 4) return; e.preventDefault(); const now = Date.now(); if (now - (wheel.t || 0) < 120) return; wheel.t = now; step(e.deltaY > 0 ? 1 : -1); };
   return html`<div class=${'dial' + (cls ? ' ' + cls : '')} style=${{ '--dr': h + 'px', '--rows': rows }} tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }}>
     <i class="dlband"></i><div class="dlcol" ref=${box} onScroll=${scrolled} onWheel=${wheel}><i class="dlpad"></i>
-      ${opts.map(([v, l, c], k) => html`<div class="dli" onClick=${() => go(k)}>${c && html`<i class="dot" style=${{ background: c }}></i>`}<span>${l}</span></div>`)}<i class="dlpad"></i></div></div>`;
+      ${opts.map(([v, l, c], k) => html`<div class="dli" onClick=${() => onTap && opts[k][0] === cur.current ? onTap() : go(k, true, true)}>${c && html`<i class="dot" style=${{ background: c }}></i>`}<span>${l}</span></div>`)}<i class="dlpad"></i></div></div>`;
 }
 // how long: a dial you turn sideways like a watch's crown (5 min … 8 h), ticks above the values
 const DURS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
@@ -149,10 +153,20 @@ export function DurDial({ value, set }) {
 // a day as in the menu bar app: the day, the month and the year stacked; a tap opens the usual date picker.
 // Beside it the time on two small dials (hours, minutes in 5s); optT: no time is a choice too ("–")
 const MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+// the day on a dial too: swipe up or down for a day earlier or later (the mouse wheel and arrow keys likewise); a tap on it
+// opens the usual date picker for anything further away. The dial covers three months around the day it started from.
+const isoD = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function DayChip({ d, set, min }) {
-  const [y, m, dd] = (d || '').split('-');
-  return html`<label class="dchip" title=${d}>${d ? html`<b>${+dd}</b><i>${MONS[+m - 1]}</i><i>’${y.slice(2)}</i>` : html`<i>–</i>`}
-    <input type="date" value=${d || ''} min=${min || null} aria-label="Day" onClick=${e => { try { e.target.showPicker?.(); } catch {} }} onInput=${e => e.target.value && set(e.target.value)}/></label>`;
+  const pick = useRef(), anchor = useRef(d);
+  const base = d ? +new Date(d + 'T12:00') : Date.now(), a0 = anchor.current ? +new Date(anchor.current + 'T12:00') : base;
+  if (!anchor.current || Math.abs(base - a0) > 80 * 864e5) anchor.current = d || isoD(base);
+  const from = +new Date(anchor.current + 'T12:00') - 90 * 864e5, lo = min ? +new Date(min + 'T12:00') : -Infinity;
+  const opts = [];
+  for (let k = 0; k <= 180; k++) { const t = from + k * 864e5; if (t < lo - 3600e3) continue; const x = new Date(t), iso = isoD(t);
+    opts.push([iso, html`<span class="dstack"><b>${x.getDate()}</b><i>${MONS[x.getMonth()]}</i><i>’${String(x.getFullYear()).slice(2)}</i></span>`]); }
+  const open = () => { const i = pick.current; if (!i) return; try { i.showPicker ? i.showPicker() : i.click(); } catch { i.focus(); i.click(); } };
+  return html`<div class="dchip">${d ? html`<${Dial} rows=${1} h=${72} cls="dday" opts=${opts} value=${d} set=${set} onTap=${open}/>` : html`<button type="button" class="dnone" onClick=${open}>–</button>`}
+    <input type="date" ref=${pick} class="dpick" value=${d || ''} min=${min || null} tabIndex="-1" aria-label="Day" onInput=${e => e.target.value && set(e.target.value)}/></div>`;
 }
 export function TimeDials({ t, set, optT = false }) {
   const [h, m] = /^\d\d:\d\d$/.test(t || '') ? t.split(':').map(Number) : [null, 0];
