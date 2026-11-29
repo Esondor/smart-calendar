@@ -333,7 +333,7 @@ test('push: Google says a calendar changed → it is read at once; wrong tokens 
 
 test('a Vikunja account\'s own calendar: blocks titled with your tag, done as "TAG - ✓ …"', async () => {
   const work = get(`SELECT * FROM calendars WHERE ext_id = 'work@x'`);
-  const st = settingsOf(uid); const keep = { ...st.plan }; st.plan.tag = 'JD'; st.plan.days = 3; saveSettings(uid, st);
+  const st = settingsOf(uid); const keep = { ...st.plan }; st.plan.tag = 'JD'; st.plan.days = 10; saveSettings(uid, st);   // 10: other tests' events (a trip …) may fill the next days, by weekday
   const vacc = Number(run(`INSERT INTO accounts(user_id, kind, label, secret, state) VALUES (?, 'vikunja', 'Team', ?, ?)`, uid, encrypt({ url: 'https://vk.x', token: 't' }), JSON.stringify({ cfg: { calendarId: work.id } })).lastInsertRowid);
   const t0 = Date.now();
   const vid = Number(run(`INSERT INTO tasks(project_id, title, duration, created_by, assignee_id, created_at, updated_at, ext_source, ext_id, ext_account, start_after) VALUES (?, 'Order nozzles', 30, ?, ?, ?, ?, 'vikunja', '77', ?, ?)`,
@@ -380,6 +380,7 @@ test('a block that passed without work goes away; worked on or done from it stay
 
 test('Google shows what Smart Calendar shows: a dragged block, the session that runs from its start, paused as ✓, resumed as one', async () => {
   const A = await import('../server/actions.js');
+  const st0 = settingsOf(uid), keepDays = st0.plan.days; st0.plan.days = 10; saveSettings(uid, st0);   // other tests' events may fill the next days
   const t0 = Date.now(), tomorrow = new Date(t0 + 864e5).toISOString().slice(0, 10);
   const id = Number(run(`INSERT INTO tasks(project_id, title, duration, created_by, assignee_id, created_at, updated_at, start_after) VALUES (?, 'Drag me', 30, ?, ?, ?, ?, ?)`, pid, uid, uid, t0, t0, tomorrow).lastInsertRowid);
   await google.pushPlan(uid, () => planUser(uid));
@@ -406,6 +407,7 @@ test('Google shows what Smart Calendar shows: a dragged block, the session that 
   assert.equal(runs().length, 1); assert.equal(runs()[0].id, rid); assert.equal(store.get(rid).summary, 'Drag me');
   A.stopTimer(uid, { done: true });
   run('DELETE FROM tasks WHERE id = ?', id);
+  const st1 = settingsOf(uid); st1.plan.days = keepDays; saveSettings(uid, st1);
 });
 
 test('a block that began but was not started moves with the plan in Google (nothing kept at its old start)', async () => {
