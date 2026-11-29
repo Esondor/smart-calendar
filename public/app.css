@@ -1328,3 +1328,18 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .tset .icon{width:28px;height:28px;min-width:28px;min-height:28px;padding:0}
 .tset .icon.flip .ic{transform:rotate(180deg)}
 .tset .swatches button:first-child{font-weight:700;color:var(--muted);background:var(--fill)}
+
+/* time wheels (iOS style): two columns, the chosen row on a band, the others fainter and turned away */
+.twsheet{max-width:360px}
+.twhead{display:flex;align-items:center;justify-content:space-between;margin:-4px -6px 8px}
+.twhead b{font-size:17px}
+.twhead button{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;border:0;font-size:20px;padding:0;justify-content:center}
+.twx{background:var(--fill);color:var(--ink)}.twok{background:var(--acc);color:#fff}
+.twsheet .mclose{display:none}
+.twwrap{position:relative;display:flex;justify-content:center;gap:28px;height:200px;margin:6px 0 4px;-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.twband{position:absolute;left:0;right:0;top:80px;height:40px;border-radius:12px;background:var(--fill);pointer-events:none}
+.twcol{position:relative;width:72px;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;perspective:300px;touch-action:pan-y}
+.twcol::-webkit-scrollbar{display:none}
+.twpad{display:block;height:80px}
+.twi{height:40px;line-height:40px;text-align:center;scroll-snap-align:center;font-size:24px;font-variant-numeric:tabular-nums;cursor:pointer;
+  transform:rotateX(calc(var(--d,0) * -22deg)) scale(calc(1 - var(--a,0) * .1));opacity:calc(1 - var(--a,0) * .32)}

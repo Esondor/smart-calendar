@@ -112,6 +112,38 @@ export function Wheel({ opts, value, set, w = 124 }) {
       <i class="wpad"></i>${opts.map(([v, l], k) => html`<button type="button" class="wi" title=${l} onClick=${() => go(k)}>${l}</button>`)}<i class="wpad"></i></div>
     <button type="button" class="wa" aria-label="Next" disabled=${idx === opts.length - 1} onClick=${() => step(1)}>›</button></div>`;
 }
+// a time as on iOS: hours and minutes on two wheels you scroll, the chosen row on a band
+const ROW = 40;
+function WheelCol({ n, step = 1, value, set }) {
+  const box = useRef(), idle = useRef(), vals = Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step);
+  const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollTop / ROW;
+    el.querySelectorAll('.twi').forEach((b, k) => { const d = Math.max(-3, Math.min(3, k - mid)); b.style.setProperty('--d', d.toFixed(3)); b.style.setProperty('--a', Math.abs(d).toFixed(3)); }); };
+  useLayoutEffect(() => { const el = box.current; if (el) { el.scrollTop = Math.max(0, vals.indexOf(value - value % step)) * ROW; paint(); } }, []);
+  const scrolled = () => { paint(); clearTimeout(idle.current); idle.current = setTimeout(() => { const el = box.current; if (!el) return; set(vals[Math.max(0, Math.min(vals.length - 1, Math.round(el.scrollTop / ROW)))]); }, 90); };
+  return html`<div class="twcol" ref=${box} onScroll=${scrolled}><i class="twpad"></i>${vals.map((v, k) => html`<div class="twi" onClick=${() => box.current.scrollTo({ top: k * ROW, behavior: 'smooth' })}>${String(v).padStart(2, '0')}</div>`)}<i class="twpad"></i></div>`;
+}
+export function pickTime(value, title = 'Time') {
+  const [h0, m0] = (/^\d\d:\d\d$/.test(value || '') ? value : '09:00').split(':').map(Number);
+  return openModal(close => { const B = () => { const [h, setH] = useState(h0), [m, setM] = useState(m0);
+    return html`<div class="modal sm twsheet"><div class="twhead"><button type="button" class="twx" aria-label="Cancel" onClick=${() => close(null)}>✕</button><b>${title}</b>
+        <button type="button" class="twok" aria-label="Done" onClick=${() => close(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)}>✓</button></div>
+      <div class="twwrap"><i class="twband"></i><${WheelCol} n=${24} value=${h} set=${setH}/><${WheelCol} n=${60} value=${m} set=${setM}/></div></div>`; }; return html`<${B}/>`; });
+}
+// every time field: on a touch screen a tap opens the wheels (no keyboard); with a mouse, type it, or turn the mouse wheel
+// over the field (5 minutes a notch). Either way the field changes as if typed, so every form takes it as it is.
+if (typeof document !== 'undefined') {
+  const coarse = () => matchMedia('(pointer:coarse)').matches;
+  const put = (i, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+  let open = false;
+  const tap = e => { const i = e.target.closest?.('input.t24'); if (!i || i.disabled || !coarse()) return; e.preventDefault(); i.blur();
+    if (open || e.type !== 'click') return; open = true;
+    const lab = i.closest('.cell')?.querySelector('span, .lbl')?.textContent?.trim();
+    pickTime(i.value || i.placeholder, lab && lab.length < 20 ? lab : 'Time').then(v => { open = false; if (v) put(i, v); }); };
+  ['pointerdown', 'mousedown', 'click'].forEach(t => document.addEventListener(t, tap, true));
+  document.addEventListener('focusin', e => { if (e.target.matches?.('input.t24') && coarse()) e.target.blur(); }, true);
+  document.addEventListener('wheel', e => { const i = e.target.closest?.('input.t24'); if (!i || coarse() || document.activeElement !== i || !/^\d\d:\d\d$/.test(i.value)) return; e.preventDefault();
+    const [h, m] = i.value.split(':').map(Number), t = ((h * 60 + m + (e.deltaY < 0 ? 5 : -5)) % 1440 + 1440) % 1440; put(i, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`); }, { passive: false, capture: true });
+}
 // quick add: one line → what it is. "Dentist tue 15:00 1h @Main St", "Tax return by fri 2h !!", "Call mum tomorrow 18-18:30",
 // German too ("Zahnarzt morgen um 15 Uhr", "bis Fr"; not "do" / "so", they are ordinary words). A time makes it an appointment, otherwise a task. What is not read stays the title.
 const WDN = [['sun', 'sunday', 'sonntag'], ['mon', 'monday', 'mo', 'montag'], ['tue', 'tues', 'tuesday', 'di', 'dienstag'], ['wed', 'wednesday', 'mi', 'mittwoch'],
