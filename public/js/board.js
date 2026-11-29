@@ -10,14 +10,6 @@ import { isLeaf } from './tasks.js';
 
 const COLORS = ['#1971c2', '#0f5f5c', '#c2255c', '#e8590c', '#7048e8', '#2b8a3e', '#e67700', '#0c8599', '#868e96'];
 
-// project color: one swatch in a row like the others; tapping it pulls down the palette (and a custom color)
-function ColorPick({ value, set }) {
-  const [open, setOpen] = useState(false), custom = !COLORS.includes(value);
-  return html`<div class="cpick"><button type="button" class="row cphead" aria-expanded=${open} onClick=${() => setOpen(!open)}>
-      <span class="hint" style="width:110px;text-align:left">Color</span><span class="cpdot" style=${{ background: value }}></span>${I(open ? 'up' : 'down', 15)}</button>
-    ${open && html`<div class="swatches cplist">${COLORS.map(c => html`<button type="button" class=${value === c ? 'on' : ''} style=${{ background: c }} aria-label=${c} onClick=${() => { set(c); setOpen(false); }}></button>`)}
-      <label class=${'cpcustom' + (custom ? ' on' : '')} title="Custom" style=${custom ? { background: value } : null}><input type="color" value=${value} onInput=${e => set(e.target.value)}/></label></div>`}</div>`;
-}
 export const writableCals = () => S.state.accounts.filter(a => a.kind === 'google').flatMap(a => a.calendars.filter(c => c.writable));
 // project → calendar (per user); shared = every member writes into the same Google calendar
 export async function setProjectCalendar(p, cal, shared, name) {
@@ -41,7 +33,7 @@ export async function projectSettings(p) {
     return html`<div class="modal sm"><h3>${p ? 'Project' : 'New Project'}</h3>
       <div style="display:grid;gap:10px">
         <input type="text" placeholder="Name" value=${f.name} onInput=${e => set({ name: e.target.value })}/>
-        <${ColorPick} value=${f.color} set=${c => set({ color: c })}/>
+        <div class="row">${COLORS.map(c => html`<button type="button" style=${{ background: c, width: '26px', height: '26px', padding: 0, borderRadius: '6px', outline: f.color === c ? '3px solid var(--ink)' : 'none' }} onClick=${() => set({ color: c })}></button>`)}</div>
         ${html`<label class="row"><span class="hint" style="width:110px">Layout</span><${SwitchN} opts=${[['board', 'Board'], ['outline', 'Outline']]} value=${f.kind} set=${v => set({ kind: v })}/></label>`}
         <label class="row"><span class="hint" style="width:110px">Hours</span><${SwitchN} opts=${sch.map(n => [n, n.charAt(0).toUpperCase() + n.slice(1)])} value=${f.schedule} set=${v => set({ schedule: v })}/></label>
         <label class="row"><span class="hint" style="width:110px">Columns</span><input type="text" class="grow" value=${f.columns} onInput=${e => set({ columns: e.target.value })}/></label>
