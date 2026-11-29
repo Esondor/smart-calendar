@@ -1,4 +1,4 @@
-import { html, useState, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Wheel } from './lib.js';
+import { html, useState, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Dial } from './lib.js';
 import { I } from './icons.js';
 import { moveDialog } from './now.js';
 import { PlaceInput, googleCals, SwitchN, hoursOpts, atTime, Duration, hoursAt, lastUsed, DateTime } from './eventsheet.js';
@@ -100,7 +100,7 @@ function Editor({ task, opts, close }) {
     ${status}
     <div class="whensw"><${SwitchN} opts=${[['none', 'No Time'], ['auto', 'Auto'], ['fixed', 'Fixed']]} value=${W} set=${v => set({ when: v })}/></div>
     <div class="box appt">
-      <div class="cell ncell"><span>Project</span><${Wheel} opts=${st.projects.filter(p => !p.archived).map(p => [p.id, p.name])} value=${+f.project_id} set=${v => set({ project_id: v, parent_id: null })}/></div>
+      <div class="cell dcell"><span>Project</span><${Dial} opts=${st.projects.filter(p => !p.archived).map(p => [p.id, p.name, p.color])} value=${+f.project_id} set=${v => set({ project_id: v, parent_id: null })}/></div>
       ${members.length > 1 && html`<div class="cell ncell"><span>For</span><${PeoplePick} members=${members} value=${ppl} multi=${W === 'none'} set=${v => set({ people: v })}/></div>
         ${r && W !== 'none' && html`<label class="cell"><span>Take turns</span><input type="checkbox" checked=${f.assign_mode === 'rotate'} onChange=${e => set({ assign_mode: e.target.checked ? 'rotate' : 'fixed' })}/></label>`}`}
       ${W === 'none' && html`<div class="cell"><span>Due</span>${f.deadline ? html`<span class="row" style="gap:6px;flex:none"><input type="date" value=${f.deadline} onInput=${e => set({ deadline: e.target.value })}/><button type="button" class="icon" title="No due date" onClick=${() => set({ deadline: '', dt: '' })}>${I('x', 14)}</button></span>`

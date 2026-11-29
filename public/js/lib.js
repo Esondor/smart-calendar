@@ -119,6 +119,25 @@ export function Wheel({ opts, value, set, w = 124 }) {
       <i class="wpad"></i>${opts.map(([v, l], k) => html`<button type="button" class="wi" title=${l} onClick=${() => go(k)}>${l}</button>`)}<i class="wpad"></i></div>
     <button type="button" class="wa" aria-label="Next" disabled=${idx === opts.length - 1} onClick=${() => step(1)}>›</button></div>`;
 }
+// a dial you turn up and down like the iOS picker: the row on the band is chosen, the others get smaller, fainter and
+// turned away. Drag or swipe, the mouse wheel (one row a notch), the arrow keys, or tap a row. opts: [value, label, color]
+const DR = 34;
+export function Dial({ opts, value, set }) {
+  const box = useRef(), idle = useRef(), cur = useRef(value);
+  const at = v => Math.max(0, opts.findIndex(([x]) => x === v));
+  const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollTop / DR;
+    el.querySelectorAll('.dli').forEach((b, k) => { const d = Math.max(-3, Math.min(3, k - mid)); b.style.setProperty('--d', d.toFixed(3)); b.style.setProperty('--a', Math.abs(d).toFixed(3)); b.dataset.mid = Math.abs(d) < .5 ? '1' : ''; }); };
+  const go = (k, smooth = true) => box.current?.scrollTo({ top: k * DR, behavior: smooth ? 'smooth' : 'auto' });
+  useLayoutEffect(() => { go(at(value), false); paint(); }, []);
+  useEffect(() => { if (value !== cur.current) { cur.current = value; go(at(value)); } }, [value]);
+  const scrolled = () => { paint(); clearTimeout(idle.current); idle.current = setTimeout(() => { const el = box.current; if (!el) return;
+    const v = opts[Math.max(0, Math.min(opts.length - 1, Math.round(el.scrollTop / DR)))][0]; if (v !== cur.current) { cur.current = v; set(v); } }, 110); };
+  const step = d => go(Math.max(0, Math.min(opts.length - 1, at(cur.current) + d)));
+  const wheel = e => { if (Math.abs(e.deltaY) < 4) return; e.preventDefault(); const now = Date.now(); if (now - (wheel.t || 0) < 120) return; wheel.t = now; step(e.deltaY > 0 ? 1 : -1); };
+  return html`<div class="dial" tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }}>
+    <i class="dlband"></i><div class="dlcol" ref=${box} onScroll=${scrolled} onWheel=${wheel}><i class="dlpad"></i>
+      ${opts.map(([v, l, c], k) => html`<div class="dli" onClick=${() => go(k)}>${c && html`<i class="dot" style=${{ background: c }}></i>`}<span>${l}</span></div>`)}<i class="dlpad"></i></div></div>`;
+}
 // a time as on iOS: hours and minutes on two wheels you scroll, the chosen row on a band
 const ROW = 40;
 function WheelCol({ n, step = 1, value, set }) {
