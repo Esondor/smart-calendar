@@ -159,8 +159,8 @@ export function TimeDials({ t, set, optT = false }) {
   const H = [...(optT ? [['', '–']] : []), ...Array.from({ length: 24 }, (_, i) => [i, String(i).padStart(2, '0')])];
   const Ms = Array.from({ length: 12 }, (_, i) => i * 5), M = (Ms.includes(m) ? Ms : [...Ms, m].sort((a, b) => a - b)).map(x => [x, String(x).padStart(2, '0')]);
   const out = (hh, mm) => set(hh === '' || hh == null ? '' : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
-  return html`<div class="tdials"><${Dial} rows=${3} h=${22} cls="tdl" opts=${H} value=${h == null ? '' : h} set=${v => out(v, m)}/>
-    ${h != null && html`<span class="tcol">:</span><${Dial} rows=${3} h=${22} cls="tdl" opts=${M} value=${m} set=${v => out(h, v)}/>`}</div>`;
+  return html`<div class="tdials"><${Dial} rows=${3} h=${24} cls="tdl" opts=${H} value=${h == null ? '' : h} set=${v => out(v, m)}/>
+    ${h != null && html`<span class="tcol">:</span><${Dial} rows=${3} h=${24} cls="tdl" opts=${M} value=${m} set=${v => out(h, v)}/>`}</div>`;
 }
 // a time as on iOS: hours and minutes on two wheels you scroll, the chosen row on a band
 const ROW = 40;

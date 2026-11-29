@@ -1394,3 +1394,24 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .wheelw.watch .wi{font-size:13px;padding:14px 2px 6px;position:relative}
 .wheelw.watch .wi::before{content:"";position:absolute;top:4px;left:50%;width:2px;height:7px;margin-left:-1px;border-radius:1px;background:currentColor;opacity:.45}
 .wheelw.watch .wi::after{content:"";position:absolute;top:5px;left:25%;width:1px;height:4px;background:currentColor;opacity:.25;box-shadow:calc(var(--w,58px) / 2) 0 0 currentColor}
+
+/* Takes: just the numbers, the chosen one bold, on the label's line */
+.cell.takes{align-items:center}
+.cell.takes>span:first-child{flex:none;margin-right:12px}
+.cell.takes .wheelw{flex:1;min-width:0}
+.wheelw.watch .wheel{background:none;padding:0}
+.wheelw.watch .wi{padding:6px 2px;font-size:15px;font-weight:400;color:var(--muted)}
+.wheelw.watch .wi::before,.wheelw.watch .wi::after{display:none}
+.wheelw.watch .wi[data-mid="1"]{background:none;box-shadow:none;color:var(--ink);font-weight:700;font-size:17px}
+.wheelw.watch .wa{display:none}
+/* Start and Due / End always on one line; the time larger */
+.appt .cell.two{flex-wrap:nowrap!important;gap:12px}
+.appt .cell.two>div{flex:1 1 0;min-width:0}
+.dtn{gap:5px}
+.dchip{width:46px;height:72px}
+.dchip b{font-size:21px}
+.dial.tdl{width:40px}
+.dial.tdl .dli{font-size:19px;font-weight:500}
+.dial.tdl .dli[data-mid="1"]{font-weight:700}
+.tdials .tcol{font-size:18px}
+.appt .cell.two .lbl{height:20px;min-height:0;align-items:center}.appt .cell.two .lbl .icon{width:20px;height:20px;min-width:20px;min-height:20px}

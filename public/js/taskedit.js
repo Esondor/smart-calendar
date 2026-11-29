@@ -107,7 +107,7 @@ function Editor({ task, opts, close }) {
         : html`<button type="button" class="none duebtn" onClick=${() => set({ deadline: isoDate(Date.now()) })}>None</button>`}</div>${priCell}`}
       ${W === 'fixed' && html`<div class=${'cell two' + (tried && fixBad ? ' bad' : '')}><div><span class="lbl">Start</span><${DateTime} d=${f.fd} t=${f.ft} setD=${v => setFixStart({ fd: v })} setT=${v => setFixStart({ ft: v || f.ft })}/></div>
         <div><span class="lbl">End</span><${DateTime} d=${f.ed} t=${f.et} setD=${v => set({ ed: v })} setT=${v => set({ et: v || f.et })}/></div></div>`}
-      ${W === 'auto' && html`<div class="cell ncell"><span>Takes</span><${DurDial} value=${+f.duration} set=${m => set({ duration: m })}/></div>
+      ${W === 'auto' && html`<div class="cell takes"><span>Takes</span><${DurDial} value=${+f.duration} set=${m => set({ duration: m })}/></div>
         <div class="cell two"><div><span class="lbl">Start</span><div class="dt">${f.start_after ? html`<${DateTime} d=${f.start_after} t=${f.st} optT setD=${v => set({ start_after: v })} setT=${v => set({ st: v })}/>`
           : html`<button type="button" class="none" onClick=${() => set({ start_after: isoDate(Date.now()), st: hm(Math.ceil(Date.now() / 300000) * 300000) })}>Now</button>`}</div></div>${dueCell()}</div>
         ${!f.win && html`<div class="cell"><span>In</span><${SwitchN} opts=${hoursOpts()} value=${f.schedule || proj?.schedule || 'work'} set=${v => set({ schedule: v })}/></div>`}

@@ -71,7 +71,7 @@ export async function findTime(p) {
     return html`<div class="modal sm appt"><input type="text" class=${'ttl' + (tried && !f.title.trim() ? ' bad' : '')} placeholder="Title" value=${f.title} onInput=${e => setF({ ...f, title: e.target.value })}/>
       <div class="box" style="margin-top:12px">
         <div class="cell ncell"><span>With</span><div class="chips">${others.map(m => html`<button type="button" class=${'chipb' + (f.members.includes(m.id) ? ' on' : '')} onClick=${() => setF(p => ({ ...p, members: p.members.includes(m.id) ? p.members.filter(x => x !== m.id) : [...p.members, m.id] }))}>${m.name}</button>`)}</div></div>
-        <div class="cell ncell"><span>Takes</span><${DurDial} value=${f.minutes} set=${m => set({ minutes: m })}/></div>
+        <div class="cell takes"><span>Takes</span><${DurDial} value=${f.minutes} set=${m => set({ minutes: m })}/></div>
         <div class="cell"><span>In</span><${SwitchN} opts=${hoursOpts()} value=${f.hours} set=${v => set({ hours: v })}/></div>
         <div class="cell"><span>When</span><${SwitchN} opts=${[[false, 'Best fit'], [true, 'Earliest']]} value=${f.urgent} set=${v => set({ urgent: v })}/></div>
       </div>
