@@ -90,6 +90,28 @@ export function SwitchN({ opts, value, set, wide = false, color = null, cls = ''
   return html`<div ref=${ref} class=${'swn' + dir + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} style=${{ '--n': opts.length, '--i': i, ...(color ? { '--kc': color(opts[i]?.[0]) } : {}) }}><i class="knob"></i>${opts.map(([v, l, o = {}], k) =>
     html`<button type="button" class=${k === i ? 'on' : ''} title=${o.title || null} disabled=${o.disabled || null} onClick=${() => set(v)}>${l}</button>`)}</div>`;
 }
+// one line you turn like the iOS time picker, sideways: drag or swipe and the one that stops in the middle is chosen; its
+// neighbours get smaller, fainter and turned away. Desktop: ‹ › at the ends, the mouse wheel, the arrow keys.
+export function Wheel({ opts, value, set, w = 124 }) {
+  const box = useRef(), idle = useRef(), cur = useRef(value), [shown, setShown] = useState(value);
+  const idx = Math.max(0, opts.findIndex(([v]) => v === shown));
+  const paint = () => { const el = box.current; if (!el) return; const mid = el.scrollLeft + el.clientWidth / 2;
+    el.querySelectorAll('.wi').forEach((b, k) => { const d = Math.max(-3, Math.min(3, (k * w + w / 2 + el.clientWidth / 2 - w / 2 - mid) / w)); b.style.setProperty('--d', d.toFixed(3)); b.style.setProperty('--a', Math.abs(d).toFixed(3)); b.dataset.mid = Math.abs(d) < .5 ? '1' : ''; }); };
+  const go = (k, smooth = true) => { const el = box.current; if (el) el.scrollTo({ left: k * w, behavior: smooth ? 'smooth' : 'auto' }); };
+  useLayoutEffect(() => { go(Math.max(0, opts.findIndex(([v]) => v === value)), false); paint(); }, []);
+  useEffect(() => { if (value !== cur.current) { cur.current = value; setShown(value); go(Math.max(0, opts.findIndex(([v]) => v === value))); } }, [value]);
+  const scrolled = () => { paint(); clearTimeout(idle.current); idle.current = setTimeout(() => { const el = box.current; if (!el) return;
+    const k = Math.max(0, Math.min(opts.length - 1, Math.round(el.scrollLeft / w))); const v = opts[k][0];
+    if (v !== cur.current) { cur.current = v; setShown(v); set(v); } }, 110); };
+  const step = d => go(Math.max(0, Math.min(opts.length - 1, idx + d)));
+  const wheel = e => { const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(d) < 4) return; e.preventDefault();
+    const now = Date.now(); if (now - (wheel.t || 0) < 140) return; wheel.t = now; step(d > 0 ? 1 : -1); };
+  return html`<div class="wheelw" tabIndex="0" onKeyDown=${e => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } }}>
+    <button type="button" class="wa" aria-label="Previous" disabled=${idx === 0} onClick=${() => step(-1)}>‹</button>
+    <div class="wheel" ref=${box} style=${{ '--w': w + 'px' }} onScroll=${scrolled} onWheel=${wheel}>
+      <i class="wpad"></i>${opts.map(([v, l], k) => html`<button type="button" class="wi" title=${l} onClick=${() => go(k)}>${l}</button>`)}<i class="wpad"></i></div>
+    <button type="button" class="wa" aria-label="Next" disabled=${idx === opts.length - 1} onClick=${() => step(1)}>›</button></div>`;
+}
 // quick add: one line → what it is. "Dentist tue 15:00 1h @Main St", "Tax return by fri 2h !!", "Call mum tomorrow 18-18:30",
 // German too ("Zahnarzt morgen um 15 Uhr", "bis Fr"; not "do" / "so", they are ordinary words). A time makes it an appointment, otherwise a task. What is not read stays the title.
 const WDN = [['sun', 'sunday', 'sonntag'], ['mon', 'monday', 'mo', 'montag'], ['tue', 'tues', 'tuesday', 'di', 'dienstag'], ['wed', 'wednesday', 'mi', 'mittwoch'],

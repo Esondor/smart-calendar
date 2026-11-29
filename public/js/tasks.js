@@ -1,4 +1,4 @@
-import { html, useState, S, post, load, toast, startOfDay, addDays, when, dh, hm, Avatar, projectById, recurText, PRI, SH, fromIso, priColor, isAppt, SwitchN } from './lib.js';
+import { html, useState, S, post, load, toast, startOfDay, addDays, when, dh, hm, Avatar, projectById, recurText, PRI, SH, fromIso, priColor, isAppt, SwitchN, Wheel } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 
@@ -43,8 +43,8 @@ export default function TasksView() {
   G[6][1].sort((a, b) => (b.done_at || 0) - (a.done_at || 0));
   return html`<div class="list">
     <div class="filters">
-      <${SwitchN} opts=${[[true, 'Mine'], [false, 'Everyone']]} value=${!!mine} set=${setMine}/>
-      <select value=${pid} onChange=${e => setPid(e.target.value)}><option value="">All Projects</option>${st.projects.map(p => html`<option value=${p.id}>${p.name}</option>`)}</select>
+      <div class="frow"><${SwitchN} opts=${[[true, 'Mine'], [false, 'Everyone']]} value=${!!mine} set=${setMine}/>
+        <${Wheel} w=${104} opts=${[['', 'All'], ...st.projects.filter(p => !p.archived).map(p => [String(p.id), p.name])]} value=${String(pid || '')} set=${setPid}/></div>
       <input type="search" placeholder="Search" value=${q} onInput=${e => setQ(e.target.value)} style="flex:1;min-width:140px"/>
     </div>
     ${G.map(([name, items, cls], i) => (items.length && (i < 6 || showDone)) ? html`<div class=${'lgrp ' + (cls || '')}><h3>${name}</h3><span>${items.length} · ${dh(items.reduce((a, t) => a + (t.sched?.remaining ?? t.duration), 0))}</span></div>

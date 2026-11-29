@@ -1302,3 +1302,24 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .avtools .lbl{font-size:13px;color:var(--muted);width:40px;flex:none}
 .avtools{margin-bottom:8px}
 @media (max-width:420px){.avstage{width:min(300px,calc(100vw - 48px))!important;height:min(300px,calc(100vw - 48px))!important}.avstage canvas{width:100%!important;height:100%!important}}
+
+/* Project wheel: one line turned like the iOS picker; the middle one is chosen (under the highlight) */
+.wheelw{position:relative;display:flex;align-items:center;gap:2px;outline:none;width:100%}
+.wheelw:focus-visible .wheel{box-shadow:0 0 0 2px var(--acc-s)}
+.wheel{position:relative;flex:1;min-width:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:999px;background:var(--fill);padding:3px 0;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);perspective:600px}
+.wheel::-webkit-scrollbar{display:none}
+.wheel .wpad{flex:0 0 calc(50% - var(--w) / 2)}
+.wheel .wi{flex:0 0 var(--w);scroll-snap-align:center;border:0;background:none;padding:7px 8px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transform:rotateY(calc(var(--d,0) * -24deg)) scale(calc(1 - var(--a,0) * .12));opacity:calc(1 - var(--a,0) * .38);border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.wheel .wi[data-mid="1"]{background:var(--acc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.wheelw .wa{flex:none;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:50%;background:none;color:var(--muted);font-size:20px;line-height:1;justify-content:center}
+.wheelw .wa:disabled{opacity:.25}
+@media (hover:none){.wheelw .wa{display:none}}
+
+/* Tasks: Mine / Everyone and the project in one row, search below */
+.filters .frow{display:flex;align-items:center;gap:8px;flex:1 1 360px;min-width:0}
+.filters .frow .swn{flex:none}
+.filters .frow select{flex:1;min-width:0;width:auto}
+.filters .frow .wheelw{flex:1;min-width:0}
+.wheel .wi{justify-content:center;text-align:center}
