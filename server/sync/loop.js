@@ -61,6 +61,7 @@ async function syncGoogle(acc, force) {
     }
   });
   await google.writeLog(acc.user_id);
+  if (changed || due(`gh:${acc.user_id}`, 600)) changed = (await google.tidyHolds(acc.user_id).catch(e => { syslog('warn', 'sync', `tidy copies: ${e.message}`, acc.user_id); return 0; })) > 0 || changed;
   return changed;
 }
 

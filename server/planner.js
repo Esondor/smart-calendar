@@ -80,7 +80,9 @@ export function workUnits(uid, now = Date.now(), horizonDays = 62) {
     if (parents.has(t.id) || t.meta.level === 'chapter' || t.meta.level === 'section') continue;   // containers are not scheduled themselves
     if (t.wait_event && !(t.wait_until && t.wait_until <= now)) continue;   // follow-up still waiting for its event
     if (!t.recur) {
-      if (assigneeOf(t) !== uid) continue;
+      // a to-do (No Time) for several people is on each one's list; anything planned belongs to its assignee
+      const ppl = !t.auto && Array.isArray(t.meta.people) && t.meta.people.length > 1 ? t.meta.people.map(Number) : null;
+      if (ppl ? !ppl.includes(uid) : assigneeOf(t) !== uid) continue;
       // start and due can carry a time of day (meta.from / meta.due, ms; their dates stay in start_after / deadline)
       const due = t.deadline && +t.meta.due && isoDate(+t.meta.due) === t.deadline ? +t.meta.due : null;
       units.push({ t, period: null, key: keyOf(t.id), spent: t.spent, earliest: Math.max(t.start_after ? dayStart(t.start_after) : 0, t.start_after && +t.meta.from && isoDate(+t.meta.from) === t.start_after ? +t.meta.from : 0, t.wait_until || 0),

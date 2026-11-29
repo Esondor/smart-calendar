@@ -417,6 +417,9 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   `,
+  `
+  ALTER TABLE users ADD COLUMN avatar TEXT;             -- profile picture: a small square image (data URL, cropped and scaled down in the browser)
+  `,
 ];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

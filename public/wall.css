@@ -90,3 +90,5 @@ body.wall{overflow:hidden;font-size:19px}
   .w-line{display:none}.w-line+*{}
   .w-sec:has(+ .w-line){display:none}
 }
+img.avatar{object-fit:cover;border-radius:50%;display:inline-block}
+.w-avs{display:inline-flex;flex:none}.w-avs .avatar{width:28px;height:28px;font-size:11px;margin-left:-6px;box-shadow:0 0 0 2px rgba(0,0,0,.4)}

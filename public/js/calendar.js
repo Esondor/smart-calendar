@@ -46,12 +46,12 @@ export async function newMenu({ at = null, end = null, project_id } = {}) {
     // from the calendar: a click gives the day (and time) when the line has none
     if (at && r.kind === 'appt' && r.day == null) { const d = new Date(at); d.setHours(0, 0, 0, 0); r.start = +d + r.time * 60000; }
     if (r.kind === 'appt') return newAppointment(r.start, r.start + (r.minutes || (end && at ? (end - at) / 60000 : 60)) * 60000, { title: r.title, place: r.place, notes: '' });
-    const t = await openTask('new', { ...(project_id ? { project_id } : {}), title: r.title, ...(r.minutes ? { duration: r.minutes } : {}), ...(r.due ? { deadline: isoDate(r.due) } : {}),
-      ...(r.priority != null ? { priority: r.priority } : {}), ...(r.place ? { location: r.place } : {}), ...(r.hours ? { schedule: r.hours } : {}), ...(r.day ? { at: r.day + 8 * 3600e3 } : at ? { at } : {}) });
-    if (at && t?.id && !r.day) { await post(`/api/tasks/${t.id}/pin`, { period: t.period || 0, s: at, e: end || at + (t.duration || 30) * 60000 }); load(['plan']); }
+    await openTask('new', { ...(project_id ? { project_id } : {}), title: r.title, ...(r.minutes ? { duration: r.minutes } : {}), ...(r.due ? { deadline: isoDate(r.due) } : {}),
+      ...(r.priority != null ? { priority: r.priority } : {}), ...(r.place ? { location: r.place } : {}), ...(r.hours ? { schedule: r.hours } : {}), ...(r.day ? { at: r.day + 8 * 3600e3, when: 'auto' } : at ? { at, fixed: true } : {}),
+      ...(at && end && !r.day && !r.minutes ? { duration: Math.round((end - at) / 60000) } : {}) });
     return;
   }
-  if (v === 'task') { const t = await openTask('new', { ...(project_id ? { project_id } : {}), ...(at ? { at } : {}), ...(end ? { duration: Math.round((end - at) / 60000) } : {}) }); if (at && t?.id) { await post(`/api/tasks/${t.id}/pin`, { period: t.period || 0, s: at, e: end || at + (t.duration || 30) * 60000 }); load(['plan']); } }
+  if (v === 'task') openTask('new', { ...(project_id ? { project_id } : {}), ...(at ? { at, fixed: true } : {}), ...(end ? { duration: Math.round((end - at) / 60000) } : {}) });
   if (v === 'appt') newAppointment(at, end);
   if (v === 'break') blockTime(at, end);
 }

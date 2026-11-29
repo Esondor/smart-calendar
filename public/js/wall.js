@@ -19,6 +19,7 @@ const call = async (path, body) => {
   return r.json();
 };
 const pad = n => String(n).padStart(2, '0'), hm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const Av = ({ u }) => u.avatar ? html`<img class="avatar" alt="" src=${u.avatar}/>` : html`<span class="avatar" style=${{ background: u.color }}>${ini(u.name)}</span>`;
 const ini = n => String(n).split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
 const dur = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) : ''}` : `${m} min`;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -47,7 +48,7 @@ function AddSheet({ w, uid, done }) {
     <input class="w-in" placeholder="What needs doing?" value=${f.title} onInput=${e => set({ title: e.target.value })} onKeyDown=${e => e.key === 'Enter' && save()}/>
     <div class="w-lab">Place</div><div class="w-seg">${w.places.map(p => html`<button class=${f.location === p ? 'on' : ''} onClick=${() => set({ location: p })}>${p}</button>`)}</div>
     <div class="w-lab">Duration</div><div class="w-seg">${[5, 10, 15, 30, 60].map(m => html`<button class=${f.duration === m ? 'on' : ''} onClick=${() => set({ duration: m })}>${dur(m)}</button>`)}</div>
-    ${w.users.length > 1 && html`<div class="w-lab">For</div><div class="w-seg">${w.users.map(u => html`<button class=${f.assignee === u.id ? 'on' : ''} onClick=${() => set({ assignee: u.id })}><span class="avatar" style=${{ background: u.color }}>${ini(u.name)}</span>${u.name}</button>`)}</div>`}
+    ${w.users.length > 1 && html`<div class="w-lab">For</div><div class="w-seg">${w.users.map(u => html`<button class=${f.assignee === u.id ? 'on' : ''} onClick=${() => set({ assignee: u.id })}><${Av} u=${u}/>${u.name}</button>`)}</div>`}
     ${err && html`<div class="w-err">${err}</div>`}
     <button class="w-add" disabled=${busy || !f.title.trim()} onClick=${save}>Add</button>
   </div></div>`;
@@ -90,7 +91,7 @@ function App() {
   return html`<div class="w">
     <div class="w-top"><${Clock}/>
       <button class="w-plus" aria-label="New chore" onClick=${() => setAdding(true)}>${I('plus', 30, { w: 2.2 })}</button>
-      <div class="w-people">${w.users.map(u => html`<button class=${u.id === uid ? 'on' : ''} onClick=${() => { if (u.id !== uid) { setUid(u.id); setD(null); choose(null); } }}><span class="avatar" style=${{ background: u.color }}>${ini(u.name)}</span>${u.name}</button>`)}</div></div>
+      <div class="w-people">${w.users.map(u => html`<button class=${u.id === uid ? 'on' : ''} onClick=${() => { if (u.id !== uid) { setUid(u.id); setD(null); choose(null); } }}><${Av} u=${u}/>${u.name}</button>`)}</div></div>
     <div class="w-main">
       <div class="w-col">
         ${cur ? html`<div class=${'w-hero' + (isRun ? ' live' : '')}>
@@ -103,7 +104,7 @@ function App() {
               <button onClick=${() => act('later', cur)}>${I('forward', 24)}Later</button>
             </div>
             ${w.users.length > 1 && html`<div class="w-for">${w.users.map(u => html`<button class=${(cur.assignee || uid) === u.id ? 'on' : ''} disabled=${(cur.assignee || uid) === u.id}
-              onClick=${async () => { try { await call(`/api/wall/${uid}/assign`, { task: cur.taskId, user: u.id }); choose(null); await load(); } catch { setOff(true); } }}><span class="avatar" style=${{ background: u.color }}>${ini(u.name)}</span>${u.name}</button>`)}</div>`}
+              onClick=${async () => { try { await call(`/api/wall/${uid}/assign`, { task: cur.taskId, user: u.id }); choose(null); await load(); } catch { setOff(true); } }}><${Av} u=${u}/>${u.name}</button>`)}</div>`}
             ${pick && !isRun && html`<button class="w-back" onClick=${() => choose(null)}>Back to plan</button>`}
           </div>`
         : html`<div class="w-hero idle"><div class="lab">Now</div><div class="t">All done</div>${d.doneToday.length ? html`<div class="m">${d.doneToday.length} completed today</div>` : ''}</div>`}
@@ -116,8 +117,12 @@ function App() {
         ${d.doneToday.length > 0 && html`<div class="w-done">${d.doneToday.slice(0, 10).map(x => html`<span>${I('check', 16, { w: 2.4 })}${x.title}</span>`)}</div>`}
       </div>
       <div class="w-col w-over">
+        ${(d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class="w-row" key=${x.taskId}>
+          <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
+          <div class="tt"><b>${x.title}</b><span>${[x.due && new Date(x.due + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), x.points && `${x.points.done}/${x.points.all}`].filter(Boolean).join(' · ')}</span></div>
+          ${x.people?.length > 1 && html`<span class="w-avs">${x.people.map(id => w.users.find(u => u.id === id)).filter(Boolean).map(u => html`<${Av} u=${u}/>`)}</span>`}</div>`)}</div>`}
         ${groups.length ? groups.map(g => html`<div class="w-sec">${I('pin', 18)}${g.p}<em>${g.items.length}</em></div><div class="w-list">${g.items.map(x => html`<${Row} key=${x.taskId} x=${x}/>`)}</div>`)
-          : html`<div class="w-empty">${I('check', 56, { w: 2.2 })}<div>Nothing open</div></div>`}
+          : !(d.todos || []).length && html`<div class="w-empty">${I('check', 56, { w: 2.2 })}<div>Nothing open</div></div>`}
       </div>
     </div>
     ${off && html`<div class="w-off">Offline – retrying</div>`}

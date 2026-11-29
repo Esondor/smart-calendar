@@ -1,4 +1,4 @@
-import { html, useState, useEffect, S, api, post, patch, load, toast, openModal, askMinutes, startOfDay, addDays, hm, minsOf, dayLabel, DN, SH, dh, clock, n24, isoDate, fromIso, when, placeText, isAppt } from './lib.js';
+import { html, useState, useEffect, S, api, post, patch, load, toast, openModal, askMinutes, startOfDay, addDays, hm, minsOf, dayLabel, DN, SH, dh, clock, n24, isoDate, fromIso, when, placeText, isAppt, priColor, People, peopleOf, pickPeople, projectById, Checklist } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { openEventSheet, finishEvent, ClashCard, AlsoDots, DateTime, atTime } from './eventsheet.js';
@@ -203,6 +203,8 @@ export async function blockSheet(u, bl) {
   } catch (e) { toast(e.message); }
 }
 
+// a task of a shared project (the people it is for are shown by their pictures)
+const sharedTask = u => { const t = S.state.tasks.find(x => x.id === u.taskId); return t && (projectById(t.project_id)?.members || []).length > 1 ? t : null; };
 export function Timeline({ plan, date, head = true }) {
   const [sel, setSel] = useState(null);
   // tap selects an entry, a second tap opens it
@@ -227,20 +229,32 @@ export function Timeline({ plan, date, head = true }) {
       const k = 'b' + x.bl.key + ':' + x.s;
       out.push(html`<li class=${(cur && cur.key === u.key && isT ? 'cur' : '') + (sel === k ? ' sel' : '')} style=${{ borderLeftColor: u.p_color }} onClick=${tap(k, () => blockSheet(u, x.bl))}>${line(x)}<span class="tm">${hm(x.s)}–${hm(x.e)}</span>
         <span><input type="checkbox" style="margin-right:6px" onChange=${async () => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); }}/><span class="tx">${isAppt(u.meta) ? html`<span class="kind" title="Appointment">${I('flex', 12)}</span>` : ''}${u.title}</span>${x.bl.parts > 1 ? html` <span class="hint">(${x.bl.part}/${x.bl.parts})</span>` : ''}</span>
-        <span class="dur" title="Planned time">${dh(u.duration)}</span></li>`); }
+        <span class="row" style="gap:8px;flex:none">${sharedTask(u) && html`<${People} ids=${peopleOf(sharedTask(u))}/>`}<span class="dur" title="Planned time">${dh(u.duration)}</span></span></li>`); }
   });
   if (isT && !placed) out.push(html`<li class="nowline" data-t=${hm(now)}></li>`);
   if (!items.length) out.push(html`<li class="busy"><span class="tm"></span><span>Free</span><span></span></li>`);
   return html`${head && html`<div class="tlh"><b>${isT ? 'Today' : `${DN[new Date(d0).getDay()]} ${SH(d0)}`}</b><span>${tot ? dh(tot) : ''}</span></div>`}<ul class="tline">${out}</ul>`;
 }
 
-function LaterList({ plan }) {
-  const L = plan.later || [];
-  if (!L.length) return null;
-  return html`<div class="later"><div class="tlh"><b>Someday</b><span>${L.length}</span></div><ul>${L.map(u => html`<li>
-    <input type="checkbox" onChange=${async () => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); }}/>
-    <span class="tx grow" onClick=${() => openTask(u.taskId)}>${u.title}</span>
-    <button class="sk" title="Schedule" onClick=${async () => { await patch('/api/tasks/' + u.taskId, { auto: true }); load(['plan', 'tasks']); }}>${I('calendar', 15)}</button></li>`)}</ul></div>`;
+// To-do: tasks with No Time (never planned), a plain list: add in one line, tick off, due dates first
+function TodoList({ plan }) {
+  const [q, setQ] = useState(''), [busy, setBusy] = useState(false), st = S.state;
+  const byId = new Map(st.tasks.map(t => [t.id, t])), t0 = startOfDay(Date.now());
+  const L = (plan.later || []).map(u => ({ u, t: byId.get(u.taskId) || {} }))
+    .sort((a, b) => (a.t.deadline ? fromIso(a.t.deadline) : 9e15) - (b.t.deadline ? fromIso(b.t.deadline) : 9e15) || (a.u.priority - b.u.priority) || (a.t.created_at || 0) - (b.t.created_at || 0));
+  const pid = (st.projects.find(p => String(p.id) === localStorage.getItem('last-project') && !p.archived) || st.projects.find(p => p.name === 'Inbox' && p.owner_id === st.me.id) || st.projects[0] || {}).id;
+  const add = async () => { const title = q.trim(); if (!title || busy || !pid) return; setBusy(true);
+    try { await post('/api/tasks', { title, project_id: pid, auto: false, duration: 15, assignee_id: st.me.id }); setQ(''); await load(['plan', 'tasks']); } catch (e) { toast(e.message); } finally { setBusy(false); } };
+  const tick = async u => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); };
+  return html`<div class="later todo"><div class="tlh"><b>To-do</b><span>${L.length || ''}</span></div><ul>
+    ${L.map(({ u, t }) => { const dl = t.deadline ? fromIso(t.deadline) : null, pts = u.points || [];
+      return html`<li key=${u.key}><input type="checkbox" onChange=${() => tick(u)}/>
+        <span class="grow todotx"><span class="tx" onClick=${() => openTask(u.taskId)}>${u.priority <= 1 ? html`<span class="flag" style=${{ background: priColor(u.priority) }}></span>` : ''}${u.title}</span>${pts.length ? html`<${Checklist} t=${{ ...t, id: u.taskId, points: pts }}/>` : ''}</span>
+        ${dl && html`<span class=${'chip' + (dl < t0 ? ' late' : dl < addDays(t0, 2) ? ' warn' : '')}>${SH(dl)}</span>`}
+        ${sharedTask(u) && html`<${People} ids=${peopleOf(sharedTask(u))} onClick=${() => pickPeople(sharedTask(u))}/>`}
+        <span class="pdot" title=${u.p_name} style=${{ background: u.p_color }}></span>
+        <button class="sk" title="Plan" onClick=${async () => { await patch('/api/tasks/' + u.taskId, { auto: true }); load(['plan', 'tasks']); }}>${I('calendar', 15)}</button></li>`; })}
+    <li class="todoadd">${I('plus', 16)}<input type="text" placeholder="New To-do" value=${q} onInput=${e => setQ(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}/></li></ul></div>`;
 }
 export function FinishLines({ plan }) {
   const ps = S.state.projects.filter(p => p.target_date && !p.archived);
@@ -278,8 +292,8 @@ export default function NowView() {
   const days = []; let d = addDays(startOfDay(Date.now()), 1);
   for (let g = 0; g < 14 && days.length < 4; g++, d = addDays(d, 1)) if (plan.blocks.some(b => b.s >= d && b.s < addDays(d, 1))) days.push(d);
   return html`<div class="now">
-    <section><${FocusCard} plan=${plan}/><${IntrBar} plan=${plan}/><${Timeline} plan=${plan} date=${Date.now()}/></section>
-    <section><${Clashes}/>${days.map(x => html`<${Timeline} plan=${plan} date=${x}/>`)}<${LaterList} plan=${plan}/>
+    <section><${FocusCard} plan=${plan}/><${IntrBar} plan=${plan}/><${Timeline} plan=${plan} date=${Date.now()}/><${TodoList} plan=${plan}/></section>
+    <section><${Clashes}/>${days.map(x => html`<${Timeline} plan=${plan} date=${x}/>`)}
       ${(plan.unplaced || []).length ? html`<div class="ms"><b class="late">${plan.unplaced.length} not scheduled</b><span class="hint">no free time</span></div>` : ''}
 </section>
   </div>`;

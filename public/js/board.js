@@ -1,4 +1,4 @@
-import { html, useState, useEffect, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor } from './lib.js';
+import { html, useState, useEffect, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor, People, peopleOf, pickPeople, projectById, Checklist } from './lib.js';
 import { openTask } from './taskedit.js';
 import { findTime } from './bookings.js';
 import { I } from './icons.js';
@@ -90,11 +90,19 @@ function Card({ t, cols, onDragStart }) {
       ${t.recur && html`<span class="chip">${I('repeat', 12)}${recurText(t.recur).replace(/^every /, '')}</span>`}
       <span class="chip">${dh(t.duration)}</span>
       ${t.deadline && html`<span class=${'chip' + (s?.late ? ' late' : '')}>Due ${SH(fromIso(t.deadline))}</span>`}
-      ${roundDone ? html`<span class="chip ok">Done this time</span>` : s?.first ? html`<span class=${'chip' + (s.late ? ' late' : '')}>${when(s.first)}</span>` : t.status !== 'done' && !t.auto ? html`<span class="chip">Later</span>` : ''}
-      <span class="grow"></span>${(s?.user || t.assignee_id) && html`<${Avatar} id=${s?.user || t.assignee_id}/>`}
+      ${roundDone ? html`<span class="chip ok">Done this time</span>` : s?.first ? html`<span class=${'chip' + (s.late ? ' late' : '')}>${when(s.first)}</span>` : t.status !== 'done' && !t.auto ? html`<span class="chip">To-do</span>` : ''}
+      <span class="grow"></span>${(s?.user || t.assignee_id || t.meta?.people) && html`<${People} ids=${peopleOf(t)} onClick=${projectById(t.project_id)?.members?.length > 1 ? () => pickPeople(t) : null}/>`}
       ${!t.recur && t.col < cols - 1 && html`<button class="sk" title="Move right" onClick=${next}>${I('right', 14)}</button>`}
-    </div></div>`;
+    </div><${Checklist} t=${t}/></div>`;
 }
+// who to show on a shared board: everyone, one person (all they have, alone or together) or only what is for several people
+function PersonFilter({ p, value, set }) {
+  if ((p.members || []).length < 2) return null;
+  return html`<div class="pfilter"><button class=${'txt' + (!value ? ' on' : '')} onClick=${() => set('')}>All</button>
+    ${p.members.map(m => html`<button class=${value === String(m.id) ? 'on' : ''} title=${m.name} onClick=${() => set(String(m.id))}><${Avatar} id=${m.id}/>${m.id === S.state.me.id ? 'Me' : (m.name || '').split(' ')[0]}</button>`)}
+    <button class=${'txt' + (value === 'both' ? ' on' : '')} onClick=${() => set('both')}>Together</button></div>`;
+}
+const personMatch = (t, f) => !f ? true : f === 'both' ? peopleOf(t).length > 1 : peopleOf(t).includes(+f) || (t.recur && t.assign_mode === 'rotate');
 
 // whole-project progress (by planned time) and the projected end, against the target date
 function Progress({ p }) {
@@ -132,6 +140,8 @@ export default function ProjectView({ id }) {
   const [feed, setFeed] = useState(null), [over, setOver] = useState(-1), [arch, setArch] = useState(null);   // arch: { open, v } (v: reload)
   useEffect(() => { if (feed) api('/api/activity?project=' + id).then(setFeed).catch(() => {}); }, [st.tasks]);
   const [view, setView] = useState(() => { try { return localStorage.getItem('pv-' + id) || 'overview'; } catch { return 'overview'; } });
+  const [who, setWho0] = useState(() => { try { return localStorage.getItem('pw-' + id) || ''; } catch { return ''; } });
+  const setWho = v => { setWho0(v); try { localStorage.setItem('pw-' + id, v); } catch {} };
   if (!p) return html`<div class="empty">Project not found.</div>`;
   const pick = v => { setView(v); try { localStorage.setItem('pv-' + id, v); } catch {} };
   const seg = html`<div class="seg pvseg"><button class=${view === 'overview' ? 'on' : ''} onClick=${() => pick('overview')}>Overview</button><button class=${view === 'detail' || (view === 'order' && p.kind !== 'outline') ? 'on' : ''} onClick=${() => pick('detail')}>${p.kind === 'outline' ? 'Outline' : 'Board'}</button>${p.kind === 'outline' && html`<button class=${view === 'order' ? 'on' : ''} onClick=${() => pick('order')}>Order</button>`}</div>`;
@@ -139,7 +149,7 @@ export default function ProjectView({ id }) {
     <span class="avs">${p.members.map(m => html`<${Avatar} id=${m.id}/>`)}</span><${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}<button class="icon" title="Share" aria-label="Share" onClick=${() => share(p)}>${I('people')}</button><button class="icon" title="Project Settings" onClick=${() => projectSettings(p)}>${I('gear')}</button></div><${ProjectFocus} p=${p}/></div>`;
   if (p.kind === 'outline' && view === 'order') return html`<div class="pvwrap"><div class="ptools">${seg}<${Progress} p=${p}/><span class="grow"></span><${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}</div><${OrderView} p=${p}/></div>`;
   if (p.kind === 'outline') return html`<div class="pvwrap"><div class="ptools">${seg}<${Progress} p=${p}/><span class="grow"></span><${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}</div><${OutlineView} p=${p}/></div>`;
-  const tasks = st.tasks.filter(t => t.project_id === p.id && isLeaf(t));
+  const tasks = st.tasks.filter(t => t.project_id === p.id && isLeaf(t) && personMatch(t, who));
   const cols = p.columns.length ? p.columns : ['To do', 'Done'];
   const byCol = cols.map((_, i) => tasks.filter(t => (t.status === 'done' && !t.recur ? cols.length - 1 : Math.min(t.col, cols.length - 1)) === i).sort((a, b) => a.sort - b.sort || (a.sched?.first || Infinity) - (b.sched?.first || Infinity)));
   const onDragStart = (e, t) => { e.dataTransfer.setData('text/plain', String(t.id)); e.dataTransfer.effectAllowed = 'move'; };
@@ -154,7 +164,7 @@ export default function ProjectView({ id }) {
   };
   return html`<div style="display:flex;flex-direction:column;height:100%">
     <div class="ptools">${seg}<${Progress} p=${p}/>
-      <span class="avs">${p.members.map(m => html`<${Avatar} id=${m.id}/>`)}</span>
+      ${p.members.length > 1 ? html`<${PersonFilter} p=${p} value=${who} set=${setWho}/>` : html`<span class="avs">${p.members.map(m => html`<${Avatar} id=${m.id}/>`)}</span>`}
       <${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}
       <button class="icon" title="Share" aria-label="Share" onClick=${() => share(p)}>${I('people')}</button>
       <button class="icon" title="Project Settings" onClick=${() => projectSettings(p)}>${I('gear')}</button>

@@ -1,5 +1,6 @@
 import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toast, confirmDialog, openModal, when, DN, n24, InviteBox } from './lib.js';
 import { I } from './icons.js';
+import { PictureCell } from './avatar.js';
 import { BookingLinks } from './bookings.js';
 import { rankOrder, PlaceInput } from './eventsheet.js';
 import { passkeysSupported, createPasskey, getPasskey } from './passkey.js';
@@ -108,6 +109,8 @@ function Calendars() {
   ${writable.length > 0 && html`<${Sect} t="Plan"/><div class="box">
     <div class="cell"><span>Calendar</span><select value=${s.plan.calendarId || ''} onChange=${e => putSettings({ plan: { ...s.plan, calendarId: +e.target.value || null } })}>
       <option value="">None</option>${writable.map(c => html`<option value=${c.id}>${c.name}</option>`)}</select></div>
+    <div class="cell"><span>Appointments</span><select value=${s.plan.apptCalendarId || ''} onChange=${e => putSettings({ plan: { ...s.plan, apptCalendarId: +e.target.value || null } })}>
+      <option value="">${(() => { const g = st.accounts.find(a => a.kind === 'google'); return (g && writable.find(c => c.ext_id === g.label)?.name) || 'Own calendar'; })()}</option>${writable.map(c => html`<option value=${c.id}>${c.name}</option>`)}</select></div>
     ${st.projects.filter(p => !p.archived).map(p => html`<div class="cell"><span class="row" style="gap:8px;min-width:0"><span class="sw" style=${{ background: p.color }}></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>${p.meta?.sharedCal ? I('people', 14) : ''}</span>
       <${CalendarSelect} value=${String(s.plan.projectCalendars?.[p.id] || '')} name=${p.name} onChange=${v => run(() => setProjectCalendar(p, v, !!p.meta?.sharedCal && v))}/></div>`)}
     <div class="cell"><span>Buffer around events</span><select value=${s.plan.eventBuffer ?? 15} onChange=${e => putSettings({ plan: { ...s.plan, eventBuffer: +e.target.value } })}>
@@ -253,6 +256,7 @@ function Account() {
   return html`<div class="box">
     <div class="cell"><span>Name</span><input type="text" value=${me.name} onChange=${async e => { S.set({ me: await patch('/api/me', { name: e.target.value }) }); load(['boot']); }}/>
       <input type="color" title="Color" value=${me.color} onChange=${async e => { S.set({ me: await patch('/api/me', { color: e.target.value }) }); load(['boot']); }}/></div>
+    <${PictureCell}/>
     <div class="cell"><span>ID</span><span class="hint">${me.username}</span></div>
     <${Passkeys}/>
     <div class="cell"><span>Password</span><button class="ghost" onClick=${() => setPw(pw ? null : { current: '', password: '' })}>Change</button></div>

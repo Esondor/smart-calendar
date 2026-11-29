@@ -130,7 +130,12 @@ export async function bookWith(organizer, { title, members, start, end, calendar
   let mine = false;
   if (calendarId) { try { await google.createEvent(organizer, calendarId, { title: t, start, end, location: location || null, descr: notes || null }); mine = true; markDirty(organizer, true); } catch { /* below */ } }
   if (!mine) addAppt(organizer, start, end, t, 'appt');
+  // a calendar you share (e.g. one for the two of you): whoever has it connected already sees the appointment there,
+  // so nothing is copied into their own calendar; the others get it booked in theirs (Keep / Decline)
+  const ext = mine ? get('SELECT ext_id FROM calendars WHERE id = ?', calendarId)?.ext_id : null;
+  const hasIt = u => !!ext && !!get('SELECT 1 FROM calendars WHERE user_id = ? AND ext_id = ?', u, ext);
   for (const u of who) if (u !== organizer) {
+    if (hasIt(u)) { markDirty(u, true); addInbox(u, 'info', `${org} booked “${t}” with you`, when(start) + (location ? ' · ' + location : ''), {}, 'partner'); continue; }
     const appt = addAppt(u, start, end, t, 'appt');
     addInbox(u, 'hold', `${org} booked “${t}” with you`, when(start) + (location ? ' · ' + location : ''), { appt, organizer, title: t, start }, 'partner');
   }

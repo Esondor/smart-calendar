@@ -607,7 +607,7 @@ export default async function apiRoutes(app) {
   app.get('/api/accounts', async req => all('SELECT id, kind, label, status, error, last_sync, state FROM accounts WHERE user_id = ? ORDER BY id', req.user.id).map(a => {
     const st = J(a.state, {}); delete a.state;
     const live = a.kind === 'vikunja' ? !!st.hooks?.ok : a.kind === 'google' && all('SELECT watch FROM calendars WHERE account_id = ?', a.id).some(c => J(c.watch, null)?.exp > Date.now());
-    return { ...a, live, cfg: st.cfg || null, me: st.me ? { username: st.me.username } : null, vprojects: st.vprojects || [], count: st.count, lastPush: st.lastPush || null, calendars: all('SELECT id, name, color, use_busy, is_plan, writable, include_words, exclude_words, mirror_to, only_mine FROM calendars WHERE account_id = ? ORDER BY name', a.id) };
+    return { ...a, live, cfg: st.cfg || null, me: st.me ? { username: st.me.username } : null, vprojects: st.vprojects || [], count: st.count, lastPush: st.lastPush || null, calendars: all('SELECT id, ext_id, name, color, use_busy, is_plan, writable, include_words, exclude_words, mirror_to, only_mine FROM calendars WHERE account_id = ? ORDER BY name', a.id) };
   }));
   app.get('/api/google/connect', async (req, reply) => { if (!google.enabled()) throw httpErr(400, 'Google is not configured on the server (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)'); return reply.redirect(google.authUrl(req.user.id)); });
   app.get('/api/google/callback', async (req, reply) => {

@@ -144,7 +144,35 @@ export const placeText = l => String(l || '').replace(/https?:\/\/\S+/g, '').rep
 export const initials = n => String(n || '?').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
 export const userById = id => S.state.users.find(u => u.id === id);
 export const projectById = id => S.state.projects.find(p => p.id === id);
-export const Avatar = ({ id, size }) => { const u = userById(id); return u ? html`<span class="avatar" title=${u.name} style=${{ background: u.color, ...(size ? { width: size, height: size } : {}) }}>${initials(u.name)}</span>` : null; };
+export const Avatar = ({ id, size, u: given }) => { const u = given || userById(id); if (!u) return null; const sz = size ? { width: size + 'px', height: size + 'px', fontSize: Math.round(size * .42) + 'px' } : {};
+  return u.avatar ? html`<img class="avatar" alt=${u.name} title=${u.name} src=${u.avatar} style=${sz}/>` : html`<span class="avatar" title=${u.name} style=${{ background: u.color, ...sz }}>${initials(u.name)}</span>`; };
+// who a task is for: several people (a to-do for both), else its assignee
+export const peopleOf = t => Array.isArray(t?.meta?.people) && t.meta.people.length ? t.meta.people.map(Number) : [t?.sched?.user || t?.assignee_id || t?.created_by].filter(Boolean);
+export const People = ({ ids, size, onClick }) => html`<span class=${'avs' + (onClick ? ' pick' : '')} onClick=${onClick && (e => { e.stopPropagation(); onClick(e); })}>${ids.map(id => html`<${Avatar} key=${id} id=${id} size=${size}/>`)}</span>`;
+// pictures to choose who a task is for: one or several (several = everyone of them has it on their list)
+export const PeoplePick = ({ members, value, set, multi = true }) => html`<div class="ppick">${members.map(m => { const on = value.includes(m.id);
+  return html`<button type="button" class=${on ? 'on' : ''} title=${m.name} onClick=${() => set(multi ? (on ? (value.length > 1 ? value.filter(x => x !== m.id) : value) : [...value, m.id]) : [m.id])}><${Avatar} id=${m.id} size=${30}/><span>${(m.name || '').split(' ')[0]}</span></button>`; })}</div>`;
+export async function pickPeople(t) {
+  const p = projectById(t.project_id), members = p?.members || [];
+  if (members.length < 2) return;
+  const ids = await openModal(close => { const B = () => { const [v, setV] = useState(peopleOf(t).filter(id => members.some(m => m.id === id)));
+    return html`<div class="modal sm"><h3>${t.title}</h3><${PeoplePick} members=${members} value=${v} set=${setV} multi=${!t.auto}/>
+      <div class="acts"><button onClick=${() => close(null)}>Cancel</button><button class="pri" onClick=${() => close(v)}>Done</button></div></div>`; }; return html`<${B}/>`; });
+  if (!ids?.length) return;
+  try { await patch('/api/tasks/' + t.id, { assignee_id: ids[0], meta: { ...(t.meta || {}), people: ids.length > 1 ? ids : undefined } }); await load(['tasks', 'plan']); } catch (e) { toast(e.message); }
+}
+// checklist items as small sub-tasks: a progress bar on the task, ticked off right there
+export function Checklist({ t, open: open0 = false }) {
+  const pts = t.points || [], [open, setOpen] = useState(open0), [L, setL] = useState(pts);
+  useEffect(() => setL(t.points || []), [t.points]);
+  if (!pts.length) return null;
+  const n = L.filter(x => x.done).length;
+  const tick = async (i, e) => { e.stopPropagation(); const next = L.map((x, j) => j === i ? { ...x, done: !x.done } : x); setL(next);
+    try { await patch('/api/tasks/' + (t.taskId || t.id), { points: next }); load(['tasks', 'plan']); } catch (x) { toast(x.message); setL(L); } };
+  return html`<div class="subs" onClick=${e => e.stopPropagation()}>
+    <button type="button" class=${'subsh' + (open ? ' open' : '')} onClick=${() => setOpen(!open)}><span class="pbar"><i style=${{ width: Math.round(100 * n / L.length) + '%' }}></i></span><span>${n}/${L.length}</span></button>
+    ${open && html`<ul>${L.map((x, i) => html`<li class=${x.done ? 'ok' : ''} onClick=${e => tick(i, e)}><input type="checkbox" checked=${x.done} onClick=${e => tick(i, e)}/><span>${x.t}</span></li>`)}</ul>`}</div>`;
+}
 export const recurText = r => !r ? '' : `${r.every > 1 ? `every ${r.every} ` : 'every '}${{ day: r.every > 1 ? 'days' : 'day', week: r.every > 1 ? 'weeks' : 'week', month: r.every > 1 ? 'months' : 'month' }[r.freq]}${r.days?.length ? ' · ' + r.days.map(d => DN[d]).join('/') : ''}${r.window && r.window !== 'any' ? ' · ' + r.window : ''}`;
 
 // ---------- toast + dialogs ----------

@@ -84,7 +84,7 @@ Push (desktop, phone, Apple Watch), e-mail or both, set separately for task star
 
 ## Home Assistant and a tablet on the wall
 
-The [Home Assistant integration](https://github.com/Esondor/ha-smart-calendar) (HACS) adds a Smart Calendar page to the Home Assistant sidebar, meant for a tablet in the kitchen or hallway. Everyone in the shared chores project taps their own button to see what is next for them, tick chores off, start them, push them to later or add a new one. It shows only that project, nothing else of anyone's calendar. Chores are grouped by place. The integration also brings sensors (next task, open tasks, waiting) and an event service, for example to create "empty the washing machine" when the washer is done.
+The [Home Assistant integration](https://github.com/Esondor/ha-smart-calendar) (HACS) adds a Smart Calendar page to the Home Assistant sidebar, meant for a tablet in the kitchen or hallway. Everyone in the shared chores project taps their own button to see what is next for them, tick chores off, start them, push them to later or add a new one. It shows only that project, nothing else of anyone's calendar. Chores are grouped by place. The integration also brings a to-do list and sensors for everyone of the household (next task, open tasks, to-dos, waiting; people who join later appear by themselves) and an event service, for example to create "empty the washing machine" when the washer is done.
 
 <img src="docs/wall.png" alt="Tablet view in Home Assistant: the time, the household members, the next chore with Start, Done and Later, today's list and chores grouped by place" width="820">
 
@@ -126,7 +126,11 @@ The [Home Assistant integration](https://github.com/Esondor/ha-smart-calendar) (
 - **Notifications by push, e-mail or both.** Settings → Notifications lists every notification the app sends: task starts (with Start / Later buttons), event starts, deadlines, the daily summary, clashes, shared projects, follow-ups ready, and connection problems. Each one is set to Off, Push, E-mail or Both. Push is the default; clashes go by push and e-mail. E-mail needs the admin's SMTP setup (Administration → Server → E-mail) and your address; until then everything goes by push.
 - **Order.** Drag sections and phases into the order the work gets done (e.g. a thesis's writing order); the planner books them in that order.
 - **Claude (MCP).** Create and change projects from a Claude chat: Claude reads your projects, outlines and schedule, proposes changes as a list, and applies them after you agree. Off until each user turns it on for themselves.
-- **Home Assistant.** Chores panel, sensors (next task, open tasks, waiting) and an event service, through the [Smart Calendar integration for HACS](https://github.com/Esondor/ha-smart-calendar).
+- **New task: No Time, Auto or Fixed.** One switch under the title. *No Time* is a plain to-do: on the board, in the task list and in Now's *To-do* list, never in the calendar. *Auto* lets the planner find the time (duration, start, due, hours, priority, repeat). *Fixed* books it at the start and end you give. Everything else (time window, place, calendar, smallest block, follow-ups) is under *More*.
+- **Checklists as sub-tasks.** A task's checklist shows as a progress bar on its card, in the overview and in Now; tap it to tick items off right there.
+- **Shared projects with pictures.** Every member's profile picture (Settings → your name → Picture: choose, drag, zoom, turn; stored as a small 192 px image) or initials. Tap the pictures on a card to choose who a task is for; a to-do can be for several people and is on each one's list. The board filters by *All*, one person or *Together*; the overview shows your own tasks first and the others' small at the bottom. Now shows who a shared chore is for.
+- **Booked with you.** An appointment someone books *with* you goes into your own Google calendar (Settings → Plan → Appointments), not into a project calendar, and is written once. If it is in a calendar you already have (e.g. one you share with your partner), nothing is copied; copies made twice by older versions are removed.
+- **Home Assistant.** Chores panel, a to-do list and sensors for everyone of the household (next task, open tasks, to-dos, waiting) and an event service, through the [Smart Calendar integration for HACS](https://github.com/Esondor/ha-smart-calendar).
 - **Multi-user.** Each user connects their own calendars and Vikunja.
 
 ## Mac menu bar app
@@ -240,7 +244,7 @@ Per account in Settings → Calendars:
 ## Household
 
 - **Locations.** Give chores a location (Basement, Kitchen, …). When one task at a location is planned, other due tasks at the same place are scheduled right after it. The wall display lists them as *Also in Basement*.
-- **Follow-ups.** In a task's *More Options → Then*, add steps that are created when the task is done, either after a delay or when an event arrives. Example: *Start washer* → then *Move laundry to dryer* when `washer_done` (or after 120 min) → then *Fold laundry*.
+- **Follow-ups.** In a task's *More → Then*, add steps that are created when the task is done, either after a delay or when an event arrives. Example: *Start washer* → then *Move laundry to dryer* when `washer_done` (or after 120 min) → then *Fold laundry*.
 - **Wall display.** Switch on *Wall display* in the shared chores project's settings. Administration → Displays → New Display, then open the link on the tablet (or use Home Assistant). It shows a button for every member of that project, the current task with Done/Later, tasks grouped by room, waiting follow-ups and what's done today: only the tasks of that project. It is the one place where everyone sees everyone's tasks.
 
 ### Home Assistant

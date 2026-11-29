@@ -352,22 +352,58 @@ async function reconcile(uid, cal, desired, plan, now, endMs) {
 }
 
 
-// log entries (work sessions, breaks, interruptions) and "Block time" appointments
-export async function writeLog(uid) {
-  const s = settingsOf(uid), id = s.plan.logCalendarId || s.plan.calendarId;
-  if (!id) return;
-  const cal = get('SELECT * FROM calendars WHERE id = ? AND user_id = ? AND writable = 1', id, uid); if (!cal) return;
-  const acc = get(`SELECT * FROM accounts WHERE id = ? AND status = 'ok'`, cal.account_id); if (!acc) return;
+// your own Google calendar (the account's main one, named like its address): where appointments you are booked into go
+export function ownCalendar(uid) {
+  return get(`SELECT c.* FROM calendars c JOIN accounts a ON a.id = c.account_id WHERE c.user_id = ? AND a.kind = 'google' AND a.status = 'ok' AND c.writable = 1 AND c.ext_id = a.label ORDER BY a.id LIMIT 1`, uid) || null;
+}
+// log entries (work sessions, breaks, interruptions) go to the log / plan calendar; "Block time" and appointments
+// booked with you go to your own calendar (Settings → Plan → Appointments), not into a project's calendar.
+// One writer at a time per user: two syncs at once used to write the same entry twice.
+export const writeLog = uid => withLock('log:' + uid, () => writeLogNow(uid));
+async function writeLogNow(uid) {
+  const s = settingsOf(uid), logId = s.plan.logCalendarId || s.plan.calendarId;
+  const calOf = id => id ? get('SELECT * FROM calendars WHERE id = ? AND user_id = ? AND writable = 1', id, uid) : null;
+  const logCal = calOf(logId), apptCal = calOf(s.plan.apptCalendarId) || ownCalendar(uid) || logCal;
   for (const x of all('SELECT * FROM outbox WHERE user_id = ? ORDER BY id LIMIT 20', uid)) {
+    const block = /[#/]block\b/.test(x.descr);   // (older queued entries still say #block)
+    const cal = block ? apptCal : logCal;
+    if (!cal) { run('DELETE FROM outbox WHERE id = ?', x.id); continue; }
+    const acc = get(`SELECT * FROM accounts WHERE id = ? AND status = 'ok'`, cal.account_id); if (!acc) continue;
+    // taken off the queue first, so nothing else can write it again; put back when Google fails
+    run('DELETE FROM outbox WHERE id = ?', x.id);
     try {
-      const block = /[#/]block\b/.test(x.descr);   // (older queued entries still say #block)
       await api(acc, 'POST', `/calendars/${encodeURIComponent(cal.ext_id)}/events`, { summary: x.title, description: x.descr,
         start: { dateTime: new Date(x.start).toISOString() }, end: { dateTime: new Date(x.end).toISOString() },
         transparency: block ? 'opaque' : 'transparent', reminders: { useDefault: false, overrides: [] },
         extendedProperties: { private: block ? { scAppt: '1' } : { sc: '1' } } });
-      run('DELETE FROM outbox WHERE id = ?', x.id);
-    } catch (e) { run('UPDATE outbox SET tries = tries + 1, error = ? WHERE id = ?', e.message, x.id); break; }
+    } catch (e) { run('INSERT INTO outbox(user_id, title, start, end, descr, tries, error) VALUES (?, ?, ?, ?, ?, ?, ?)', uid, x.title, x.start, x.end, x.descr, (x.tries || 0) + 1, e.message); break; }
   }
+}
+// appointments booked with you that are written twice (an older double write), or that you already see in a calendar of
+// yours (e.g. one you share with your partner): the extra copies are taken out of Google and the app
+const HOLD = 'Blocked via Smart Calendar';
+export async function tidyHolds(uid) {
+  const now = Date.now(), groups = new Map(); let n = 0;
+  for (const e of all(`SELECT e.id, e.ext_id, e.title, e.start, e.end, c.id AS cal, c.ext_id AS c_ext, c.account_id FROM events e JOIN calendars c ON c.id = e.calendar_id
+      WHERE c.user_id = ? AND c.writable = 1 AND e.descr LIKE ? AND e.end > ? ORDER BY e.id`, uid, HOLD + '%', now)) {
+    const k = `${e.title}|${e.start}|${e.end}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e);
+  }
+  for (const [k, copies] of groups) {
+    const [title, start, end] = [copies[0].title, copies[0].start, copies[0].end];
+    const seen = get(`SELECT 1 FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.user_id = ? AND e.title = ? AND e.start = ? AND e.end = ? AND e.ours = 0 AND e.descr NOT LIKE ?`, uid, title, start, end, HOLD + '%');
+    const drop = seen ? copies : copies.slice(1);
+    for (const e of drop) {
+      const acc = get(`SELECT * FROM accounts WHERE id = ? AND status = 'ok'`, e.account_id); if (!acc) continue;
+      try { await api(acc, 'DELETE', `/calendars/${encodeURIComponent(e.c_ext)}/events/${encodeURIComponent(e.ext_id)}`); }
+      catch (x) { if (x.status !== 404 && x.status !== 410) continue; }
+      run('DELETE FROM events WHERE id = ?', e.id); n++;
+    }
+    if (seen) for (const a of all(`SELECT id FROM appts WHERE user_id = ? AND kind = 'appt' AND title = ? AND start = ? AND end = ?`, uid, title, start, end)) {
+      run('DELETE FROM appts WHERE id = ?', a.id);
+      run(`DELETE FROM inbox WHERE user_id = ? AND kind = 'hold' AND json_extract(data, '$.appt') = ?`, uid, a.id); n++;
+    }
+  }
+  return n;
 }
 export { api as googleApi };
 

@@ -1212,3 +1212,52 @@ aside.files .nbtn button:not(.pri){background:var(--fill)}
 
 @media (max-width:860px){.ptools button.icon{width:36px;min-width:36px;height:36px;min-height:36px}.ptools{gap:4px}}
 @media (max-width:860px){.ptools .seg.pvseg button{padding:6px 11px;font-size:13px}}
+/* task form: When (No Time / Auto / Fixed) under the title, the rest under More */
+.tedit .ttl,.appt>.ttl{display:block;-webkit-appearance:none;appearance:none;min-height:40px;color:var(--ink);opacity:1;visibility:visible}
+.tedit .whensw{margin-top:12px}.tedit .whensw .swn{display:grid;width:100%}
+.tedit .box .morebtn{width:100%;border:0;background:none;font:inherit;color:var(--muted);cursor:pointer;justify-content:space-between;text-align:left}
+.tedit .box .morebtn .ic{transition:transform .2s}.tedit .box .morebtn.open .ic{transform:rotate(180deg)}
+/* Now: To-do */
+.todo li .tx{cursor:pointer;display:flex;align-items:center;gap:7px;min-width:0}
+.todo li .tx small{color:var(--muted);font-size:12px}
+.todo li .flag{width:8px;height:8px;border-radius:50%;flex:none}
+.todo li .pdot{width:8px;height:8px;border-radius:50%;flex:none;opacity:.9}
+.todo li.todoadd{color:var(--muted)}
+.todo li.todoadd input{flex:1;background:none;padding:2px 0;border-radius:0;box-shadow:none!important;outline:none!important;font-size:14px}
+.todo{margin-top:18px}
+.tedit .duebtn{min-width:120px;justify-content:center;color:var(--muted);background:var(--fill)}
+/* people: pictures, a stack on cards, chips to pick who a task is for */
+img.avatar{object-fit:cover;padding:0;background:var(--fill)}
+.avs.pick{cursor:pointer;border-radius:999px}.avs.pick:hover .avatar{box-shadow:0 0 0 2px var(--acc)}
+.ppick{display:flex;flex-wrap:wrap;gap:8px}
+.ppick button{display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:0;background:var(--fill);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;opacity:.55;transition:opacity .15s,background .15s}
+.ppick button.on{opacity:1;background:var(--acc-s);box-shadow:inset 0 0 0 1.5px var(--acc)}
+/* checklist items as sub-tasks */
+.subs{margin-top:6px}
+.subsh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:2px 0;font:inherit;font-size:12px;color:var(--muted);cursor:pointer}
+.subsh .pbar{flex:1;height:4px;border-radius:2px;background:var(--fill);overflow:hidden;display:block}
+.subsh .pbar i{display:block;height:100%;background:var(--done);border-radius:2px;transition:width .2s}
+.subs ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px}
+.subs li{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0;cursor:pointer}
+.subs li input[type=checkbox]{width:16px;height:16px}
+.subs li.ok span{color:var(--muted);text-decoration:line-through}
+.pfilter{display:inline-flex;gap:4px;align-items:center;padding:3px;border-radius:999px;background:var(--fill)}
+.pfilter button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:3px 10px 3px 3px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.pfilter button.txt{padding:5px 12px}
+.pfilter button.on{background:var(--acc);color:#fff}
+/* project overview: what the others have, small at the bottom */
+.pf-others{margin-top:18px;opacity:.75;font-size:13px}
+.pf-oh{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted);margin:0 4px 6px}
+.pf-oh em{font-style:normal;font-weight:400;margin-left:auto}
+.pf-others ul{list-style:none;margin:0;padding:4px 12px;border-radius:14px;background:var(--row)}
+.pf-others li{display:flex;gap:8px;padding:5px 0;cursor:pointer;color:var(--muted)}
+.pf-others li .tm{font-size:12px}
+.pf-row .avs{flex:none}
+.todo .todotx{min-width:0;display:flex;flex-direction:column}
+/* profile picture */
+.avbtn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
+.avstage{display:flex;justify-content:center;margin:4px 0 12px}
+.avstage canvas{border-radius:50%;background:var(--fill);cursor:grab;touch-action:none;box-shadow:0 0 0 1px var(--line)}
+.avstage canvas:active{cursor:grabbing}
+.avtools{display:flex;align-items:center;gap:12px}.avtools input[type=range]{flex:1;accent-color:var(--acc);background:none;padding:0}
+.avtools .icon:first-child .ic{transform:scaleX(-1)}

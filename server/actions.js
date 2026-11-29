@@ -150,7 +150,7 @@ export function logToCalendar(uid, title, start, end, kind) {
 }
 export function addAppt(uid, start, end, title, kind = 'appt') {
   const id = Number(run('INSERT INTO appts(user_id, start, end, title, kind) VALUES (?, ?, ?, ?, ?)', uid, start, end, title, kind).lastInsertRowid);
-  if (kind === 'appt') { const s = settingsOf(uid); if (s.plan.calendarId || s.plan.logCalendarId) run('INSERT INTO outbox(user_id, title, start, end, descr) VALUES (?, ?, ?, ?, ?)', uid, title, start, end, 'Blocked via Smart Calendar\n/block'); }
+  if (kind === 'appt') { if (get(`SELECT 1 FROM accounts WHERE user_id = ? AND kind = 'google'`, uid)) run('INSERT INTO outbox(user_id, title, start, end, descr) VALUES (?, ?, ?, ?, ?)', uid, title, start, end, 'Blocked via Smart Calendar\n/block'); }
   markDirty(uid);
   return id;
 }

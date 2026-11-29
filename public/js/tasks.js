@@ -17,7 +17,7 @@ export function TaskRow({ t, showProject = true }) {
       <span>${dh(s?.remaining && s.remaining < t.duration ? s.remaining : t.duration)}</span>
       ${dl && html`<span class=${'chip' + (s?.late ? ' late' : dl < addDays(startOfDay(Date.now()), 2) ? ' warn' : '')}>${s?.late ? 'At risk · ' : ''}Due ${SH(dl)}${t.meta?.due && new Date(+t.meta.due).toLocaleDateString('sv') === t.deadline ? ', ' + hm(+t.meta.due) : ''}</span>`}
       ${(s?.user || t.assignee_id) && html`<${Avatar} id=${s?.user || t.assignee_id}/>`}
-      <span class=${'when' + (s?.late ? ' late' : '')}>${done ? (t.done_at ? SH(t.done_at) : '') : !t.auto ? 'Someday' : s?.first ? when(s.first) : '–'}</span>
+      <span class=${'when' + (s?.late ? ' late' : '')}>${done ? (t.done_at ? SH(t.done_at) : '') : !t.auto ? 'To-do' : s?.first ? when(s.first) : '–'}</span>
     </span></div>`;
 }
 
@@ -29,7 +29,7 @@ export default function TasksView() {
   if (pid) L = L.filter(t => t.project_id === +pid);
   if (q) { const r = q.toLowerCase(); L = L.filter(t => t.title.toLowerCase().includes(r) || t.notes.toLowerCase().includes(r)); }
   const t0 = startOfDay(Date.now()), t1 = addDays(t0, 1), t2 = addDays(t0, 2), wEnd = addDays(t0, 7 - ((new Date().getDay() + 6) % 7));
-  const G = [['Overdue', [], 'late'], ['Today', []], ['Tomorrow', []], ['This Week', []], ['Later', []], ['Someday', []], ['Completed', []]];
+  const G = [['Overdue', [], 'late'], ['Today', []], ['Tomorrow', []], ['This Week', []], ['Later', []], ['To-do', []], ['Completed', []]];
   for (const t of L) {
     if (t.status === 'done') { G[6][1].push(t); continue; }
     const f = t.sched?.first;

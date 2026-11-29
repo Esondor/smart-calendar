@@ -72,8 +72,13 @@ function dayData(uid, { only = null } = {}) {
     if (i.first && i.first > now + 14 * 864e5) continue;
     seenT.add(u.t.id); chores.push({ ...item(u, i.first ? { s: i.first, e: i.end } : null), late: !!i.late });
   }
+  // to-dos (No Time): never planned, a plain list; due dates first
+  const todos = Object.values(p.units).filter(u => !u.t.auto && isHome(u) && u.period == null)
+    .sort((a, b) => (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999') || a.t.priority - b.t.priority || a.t.created_at - b.t.created_at)
+    .map(u => ({ ...item(u, null), due: u.t.deadline || null, people: Array.isArray(u.t.meta?.people) && u.t.meta.people.length ? u.t.meta.people : [u.t.assignee_id || u.t.created_by],
+      points: (u.t.points || []).length ? { done: u.t.points.filter(x => x.done).length, all: u.t.points.length } : null }));
   const act = get('SELECT a.task_id, a.period, a.since, t.project_id FROM active a JOIN tasks t ON t.id = a.task_id WHERE a.user_id = ?', uid);
-  return { now, today, also, waiting, doneToday, chores, active: act && inWall(act.project_id) ? { task_id: act.task_id, period: act.period, since: act.since } : null };
+  return { now, today, also, waiting, doneToday, chores, todos, active: act && inWall(act.project_id) ? { task_id: act.task_id, period: act.period, since: act.since } : null };
 }
 
 // ---------- agenda for the Mac menu bar: appointments, planned tasks and breaks ----------
@@ -162,6 +167,25 @@ export default async function extRoutes(app) {
 
   // ----- Home Assistant / menu bar (Bearer API token) -----
   app.get('/api/ext/today', async req => { const { u } = tokenFrom(req, 'api'); return { user: { id: u.id, name: u.name }, ...dayData(u.id) }; });
+  // Home Assistant: everyone of the household, also people who joined later. Your own day in full; of the others only
+  // what the wall shows too (the household project(s)), so nothing private of theirs leaves the app
+  app.get('/api/ext/household', async req => {
+    const { u } = tokenFrom(req, 'api'), pids = wallProjects(u.id);
+    const ids = [...new Set([u.id, ...pids.flatMap(pid => membersOf(pid).map(m => m.id))])];
+    return { me: u.id, users: ids.map(id => get('SELECT id, name, color FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean)
+      .map(x => ({ ...x, ...dayData(x.id, x.id === u.id ? {} : { only: pids }) })) };
+  });
+  // add a to-do (No Time) for someone of the household: into the household project, else your Inbox
+  app.post('/api/ext/todos', async req => {
+    const { u } = tokenFrom(req, 'api'), b = req.body || {}, pids = wallProjects(u.id);
+    const title = String(b.title || '').trim().slice(0, 200); if (!title) throw httpErr(400, 'Title missing');
+    const who = +b.user || u.id, pid = pids.find(pid => isMember(who, pid) && isMember(u.id, pid)) || (who === u.id ? defaultProject(u.id) : null);
+    if (!pid) throw httpErr(400, 'No shared project with this person');
+    const now = Date.now(), due = /^\d{4}-\d{2}-\d{2}$/.test(b.due || '') ? b.due : null;
+    const id = Number(run(`INSERT INTO tasks(project_id, title, notes, duration, auto, deadline, assignee_id, created_by, created_at, updated_at, sort) VALUES (?, ?, ?, 15, 0, ?, ?, ?, ?, ?, ?)`,
+      pid, title, String(b.notes || '').slice(0, 2000), due, who, u.id, now, now, (get('SELECT MAX(sort) AS m FROM tasks WHERE project_id = ?', pid).m || 0) + 1).lastInsertRowid);
+    A.touchProject(pid); return { ok: true, id };
+  });
   app.get('/api/ext/agenda', async req => {
     const { u } = tokenFrom(req, 'api'), q = req.query, from = +q.from, to = +q.to;
     if (q.from != null) { if (!(from > 0 && to > from && to - from <= 45 * 864e5)) throw httpErr(400, 'Invalid range'); return agenda(u.id, { from, to }); }
@@ -252,7 +276,7 @@ export default async function extRoutes(app) {
     return { t, ids, uid, pids, task };
   };
   app.get('/api/wall', async req => { const { t, ids, pids } = wallUser(req); const places = [...new Set(pids.map(pid => get('SELECT name, meta FROM projects WHERE id = ?', pid)).filter(Boolean).flatMap(p => projectPlaces(p) || []))];
-    return { places: places.length ? places : DEFAULT_PLACES, bg: J(get('SELECT settings FROM users WHERE id = ?', t.user_id)?.settings, {}).view?.bg || 'dusk', users: ids.map(id => get('SELECT id, name, color FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean) }; });
+    return { places: places.length ? places : DEFAULT_PLACES, bg: J(get('SELECT settings FROM users WHERE id = ?', t.user_id)?.settings, {}).view?.bg || 'dusk', users: ids.map(id => get('SELECT id, name, color, avatar FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean) }; });
   app.get('/api/wall/:uid', async req => { const { uid, pids } = wallUser(req); return dayData(uid, { only: pids }); });
   app.post('/api/wall/:uid/done', async req => {
     const { uid, task } = wallUser(req), tid = +req.body?.task; task(tid);

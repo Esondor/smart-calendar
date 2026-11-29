@@ -1,6 +1,6 @@
 // Project overview, like the wall display: the task in focus with big buttons on the left, every open task grouped on the right
 // (outline: by chapter/category; board: by place if the project has places, otherwise by column). Tap a task to bring it into focus.
-import { html, useState, useEffect, useRef, S, post, load, toast, when, dh, hm, startOfDay, addDays } from './lib.js';
+import { html, useState, useEffect, useRef, S, post, load, toast, when, dh, hm, startOfDay, addDays, People, peopleOf, pickPeople, Avatar, Checklist } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { PointList, moveDialog, useTick } from './now.js';
@@ -24,6 +24,11 @@ export default function ProjectFocus({ p }) {
   const done = all.filter(t => isLeaf(t) && t.status === 'done' && !['chapter', 'section'].includes(t.meta?.level)).length;
   const first = t => t.sched?.first || Infinity;
   open.sort((a, b) => first(a) - first(b) || a.grp - b.grp || a.sort - b.sort);
+  // a shared project: your own tasks (alone or together) up front, what the others have small at the bottom
+  const me = st.me.id, shared = (p.members || []).length > 1;
+  const isMine = t => peopleOf(t).includes(me) || (t.recur && t.assign_mode === 'rotate' && (t.sched?.user ?? me) === me);
+  const others = shared ? p.members.filter(m => m.id !== me).map(m => ({ m, items: open.filter(t => !isMine(t) && peopleOf(t).includes(m.id)) })).filter(x => x.items.length) : [];
+  if (shared) open.splice(0, open.length, ...open.filter(isMine));
 
   // groups
   const cols = p.columns?.length ? p.columns : ['To do', 'Done'];
@@ -72,9 +77,12 @@ export default function ProjectFocus({ p }) {
       ${groups.length ? groups.map(g => html`<div class="pf-sec">${I(g.icon || (p.kind === 'outline' ? 'book' : 'list'), 16)}${g.name}<em>${g.items.length}</em></div>
         <div class="pf-list">${g.items.map(t => html`<div class=${'pf-row' + (cur && t.id === cur.id ? ' sel' : '') + (t.id === runId ? ' run' : '') + (t.sched?.late ? ' late' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(t); }}>
           <button class="chk" aria-label="Done" onClick=${() => act(() => post(`/api/tasks/${t.id}/done`, { period: t.sched?.period ?? t.period ?? 0 }))}></button>
-          <div class="tt"><b>${t.title}</b><span>${dh(t.duration)}${t.recur ? ' · repeats' : ''}${!t.auto ? ' · someday' : ''}</span></div>
+          <div class="tt"><b>${t.title}</b><span>${t.auto ? dh(t.duration) : 'To-do'}${t.recur ? ' · repeats' : ''}</span><${Checklist} t=${t}/></div>
+          ${shared && html`<${People} ids=${peopleOf(t)} onClick=${() => pickPeople(t)}/>`}
           <span class="tm">${t.id === runId ? I('play', 16) : t.sched?.first ? when(t.sched.first) : ''}</span></div>`)}</div>`)
-      : html`<div class="empty">Nothing open in this project.</div>`}
+      : html`<div class="empty">${shared ? 'Nothing open for you.' : 'Nothing open in this project.'}</div>`}
+      ${others.map(({ m, items }) => html`<div class="pf-others"><div class="pf-oh"><${Avatar} id=${m.id} size=${20}/>${m.name}<em>${items.length}</em></div>
+        <ul>${items.slice(0, 8).map(t => html`<li onClick=${() => openTask(t.id)}><span class="grow">${t.title}</span><span class="tm">${t.sched?.first ? when(t.sched.first) : ''}</span></li>`)}${items.length > 8 ? html`<li class="hint">+${items.length - 8}</li>` : ''}</ul></div>`)}
     </div>
   </div>`;
 }

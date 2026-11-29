@@ -121,6 +121,12 @@ export default async function authRoutes(app) {
       run('UPDATE users SET email = ? WHERE id = ?', m.slice(0, 200) || null, req.user.id);
     }
     if (b.color && /^#[0-9a-f]{6}$/i.test(b.color)) run('UPDATE users SET color = ? WHERE id = ?', b.color, req.user.id);
+    // profile picture: a small square image made in the browser (cropped, turned, scaled down); null removes it
+    if ('avatar' in b) {
+      const a = b.avatar == null || b.avatar === '' ? null : String(b.avatar);
+      if (a && !(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(a) && a.length <= 160000)) throw httpErr(400, 'Picture too large or not an image');
+      run('UPDATE users SET avatar = ? WHERE id = ?', a, req.user.id);
+    }
     return publicUser(get('SELECT * FROM users WHERE id = ?', req.user.id));
   });
   app.post('/api/me/totp/start', async req => {
@@ -148,6 +154,6 @@ export default async function authRoutes(app) {
   app.post('/api/me/sessions/revoke-others', async req => { run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', req.user.id, sha256(req.cookies[COOKIE])); audit(req, 'sessions.revoke', 'own other devices', req.user.id); return { ok: true }; });
 
   // everyone may see who is on the server (to share projects) – nothing sensitive
-  app.get('/api/users', async () => all('SELECT id, username, name, color FROM users WHERE disabled = 0 ORDER BY id'));
+  app.get('/api/users', async () => all('SELECT id, username, name, color, avatar FROM users WHERE disabled = 0 ORDER BY id'));
 }
 export { COOKIE };

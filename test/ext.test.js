@@ -201,3 +201,21 @@ test('quick add, pin and unpin, fixed to flexible', async () => {
   assert.equal(get('SELECT title FROM tasks WHERE id = ?', r.id).title, 'Physio', 'the appointment is now a flexible one');
   assert.equal((await post('/api/ext/events', { title: 'Lunch with Tom', start: s0, end: s0 - 1, calendar_id: cal })).statusCode, 400);
 });
+
+test('household for Home Assistant: everyone of the household project, people added later too, to-dos for both', async () => {
+  const hp = Number(run(`INSERT INTO projects(name, owner_id, created_at, meta) VALUES ('Household', ?, ?, '{"wall":true}')`, uid, now).lastInsertRowid);
+  run(`INSERT INTO project_members(project_id, user_id) VALUES (?, ?)`, hp, uid);
+  let r = (await call('GET', '/api/ext/household')).json();
+  assert.deepEqual(r.users.map(u => u.id), [uid]);
+  const her = createUser({ username: 'pau', name: 'P', password: 'long password 123' });
+  run(`INSERT INTO project_members(project_id, user_id) VALUES (?, ?)`, hp, her);
+  const add = await app.inject({ method: 'POST', url: '/api/ext/todos', headers: { authorization: 'Bearer ' + tok }, payload: { title: 'Buy milk', user: her, due: '2030-01-02' } });
+  assert.equal(add.statusCode, 200);
+  run(`INSERT INTO tasks(project_id, title, duration, auto, assignee_id, created_by, created_at, updated_at, meta) VALUES (?, 'Plan the party', 15, 0, ?, ?, ?, ?, ?)`, hp, uid, uid, now, now, JSON.stringify({ people: [uid, her] }));
+  r = (await call('GET', '/api/ext/household')).json();
+  assert.deepEqual(r.users.map(u => u.id).sort(), [uid, her].sort(), 'she appears by herself');
+  const of = id => r.users.find(u => u.id === id).todos.map(t => t.title).sort();
+  assert.deepEqual(of(her), ['Buy milk', 'Plan the party']);
+  assert.deepEqual(of(uid), ['Plan the party'], 'a to-do for both is on both lists');
+  assert.equal(r.users.find(u => u.id === her).todos.find(t => t.title === 'Buy milk').due, '2030-01-02');
+});
