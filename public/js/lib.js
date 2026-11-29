@@ -344,9 +344,10 @@ export function openModal(render_) {   // render_(close) → vnode
       if (p.d > 90) { p.m.style.transform = 'translateY(100%)'; setTimeout(() => close(null), 160); } else p.m.style.transform = ''; });
     const Wrap = () => html`<div class="modalbg" onMouseDown=${e => { if (e.target === e.currentTarget) close(null); }} onKeyDown=${e => { if (e.key === 'Escape') close(null); }}>${render_(close)}</div>`;
     render(html`<${Wrap} />`, host); addX();
-    // focus the first field without scrolling the sheet: it always opens at its top (title and handle in place)
+    // with a mouse the first field gets the cursor (type at once); on a phone or tablet nothing is focused by itself, so the
+    // keyboard only comes when you tap a field (Android would open it at once and hide half the sheet). It opens at its top.
     const top = () => { const m = host.querySelector('.modal'); if (m) m.scrollTop = 0; };
-    setTimeout(() => { host.querySelector('input:not([type=checkbox]),select,textarea')?.focus({ preventScroll: true }); top(); }, 30);
+    setTimeout(() => { if (matchMedia('(pointer:fine)').matches) host.querySelector('input:not([type=checkbox]),select,textarea')?.focus({ preventScroll: true }); top(); }, 30);
     setTimeout(top, 320);
   });
 }
