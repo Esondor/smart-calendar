@@ -30,7 +30,7 @@ const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'info' }, trustP
 await app.register(cookie);
 await app.register(helmet, {
   contentSecurityPolicy: { useDefaults: false, directives: {
-    'default-src': ["'self'"], 'script-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:'],
+    'default-src': ["'self'"], 'script-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:', 'blob:'],
     'connect-src': ["'self'"], 'font-src': ["'self'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'frame-ancestors': ["'none'"],
     'form-action': ["'self'"], 'worker-src': ["'self'"], 'manifest-src': ["'self'"] } },
   crossOriginEmbedderPolicy: false,

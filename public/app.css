@@ -1256,8 +1256,8 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .todo .todotx{min-width:0;display:flex;flex-direction:column}
 /* profile picture */
 .avbtn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
-.avstage{display:flex;justify-content:center;margin:4px 0 12px}
-.avstage canvas{border-radius:50%;background:var(--fill);cursor:grab;touch-action:none;box-shadow:0 0 0 1px var(--line)}
+.avstage{position:relative;margin:4px auto 14px;border-radius:18px;overflow:hidden;background:#111;max-width:100%}
+.avstage canvas{display:block;cursor:grab;touch-action:none}
 .avstage canvas:active{cursor:grabbing}
 .avtools{display:flex;align-items:center;gap:12px}.avtools input[type=range]{flex:1;accent-color:var(--acc);background:none;padding:0}
 .avtools .icon:first-child .ic{transform:scaleX(-1)}
@@ -1295,3 +1295,10 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .swn.projsw button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
 
 .hscroll{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+
+/* the circle that becomes the picture: clear, with a ring; the rest of the photo dimmed around it */
+.avring{position:absolute;left:50%;top:50%;width:var(--r);height:var(--r);transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 0 9999px rgba(0,0,0,.55)}
+.avtools .lbl{font-size:13px;color:var(--muted);width:40px;flex:none}
+.avtools{margin-bottom:8px}
+@media (max-width:420px){.avstage{width:min(300px,calc(100vw - 48px))!important;height:min(300px,calc(100vw - 48px))!important}.avstage canvas{width:100%!important;height:100%!important}}
