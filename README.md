@@ -248,6 +248,15 @@ Per account in Settings → Calendars:
 - **Follow-ups.** In a task's *More → Then*, add steps that are created when the task is done, either after a delay or when an event arrives. Example: *Start washer* → then *Move laundry to dryer* when `washer_done` (or after 120 min) → then *Fold laundry*.
 - **Wall display.** Switch on *Wall display* in the shared chores project's settings. Administration → Displays → New Display, then open the link on the tablet (or use Home Assistant). It shows a button for every member of that project, the current task with Done/Later, tasks grouped by room, waiting follow-ups and what's done today: only the tasks of that project. It is the one place where everyone sees everyone's tasks.
 
+### Tablet settings
+
+Settings → **Tablet** sets what the wall display and Home Assistant show, on the server: the tablet reads it every minute, so nothing has to be updated or restarted in Home Assistant.
+- **Projects:** which ones (default: those with *Wall display* on; else shared projects with places; else every project you share).
+- **People:** who is shown and in which order, who the tablet starts with (or the last one used) and after how many idle minutes it goes back there.
+- **Places:** their order, which are hidden, new ones, and the default place for new chores; a place filter on the tablet.
+- **Shown:** clock, Today, To-do, chores by place, place filter, Waiting, Done today, the add button, handing a chore to someone else.
+- **Look:** text size and background.
+
 ### Home Assistant
 
 The integration lives in its own repository: **[ha-smart-calendar](https://github.com/Esondor/ha-smart-calendar)**.

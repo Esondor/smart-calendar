@@ -40,7 +40,7 @@ function Timer({ since, planned }) {
 
 // add a chore: title, place, duration, person
 function AddSheet({ w, uid, done }) {
-  const [f, setF] = useState({ title: '', location: w.places[0] || '', duration: 15, assignee: uid }), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [f, setF] = useState({ title: '', location: (w.cfg?.defPlace && w.places.includes(w.cfg.defPlace) ? w.cfg.defPlace : w.places[0]) || '', duration: 15, assignee: uid }), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const set = x => setF({ ...f, ...x });
   const save = async () => { if (!f.title.trim()) return; setBusy(true); try { await call(`/api/wall/${uid}/tasks`, f); done(true); } catch (e) { setErr(e.message); setBusy(false); } };
   return html`<div class="w-sheetbg" onClick=${e => { if (e.target === e.currentTarget) done(false); }}><div class="w-sheet">
@@ -56,11 +56,21 @@ function AddSheet({ w, uid, done }) {
 
 function App() {
   const [w, setW] = useState(null), [err, setErr] = useState(''), [uid, setUid] = useState(() => { try { return +localStorage.getItem('wall-user') || null; } catch { return null; } });
-  const [d, setD] = useState(null), [off, setOff] = useState(false), [pick, setPick] = useState(null), [adding, setAdding] = useState(false), idle = useRef(null);
+  const [d, setD] = useState(null), [off, setOff] = useState(false), [pick, setPick] = useState(null), [adding, setAdding] = useState(false), idle = useRef(null), [fp, setFp] = useState('');
+  // set in Smart Calendar → Settings → Tablet (read again every minute): what shows, who it starts with, text size
+  const cfg = w?.cfg || {}, show = k => cfg.show?.[k] !== false;
+  useEffect(() => { document.body.style.zoom = cfg.scale && cfg.scale !== 1 ? cfg.scale : ''; }, [cfg.scale]);
+  // untouched for a while: back to the person it starts with (if one is set) and to the plan
+  useEffect(() => {
+    if (!cfg.idle) return; let t = null;
+    const arm = () => { clearTimeout(t); t = setTimeout(() => { setPick(null); setFp(''); if (cfg.start && cfg.start !== 'last' && w.users.some(u => u.id === cfg.start)) { setUid(cfg.start); setD(null); } }, cfg.idle * 60000); };
+    arm(); ['pointerdown', 'keydown'].forEach(e => addEventListener(e, arm)); return () => { clearTimeout(t); ['pointerdown', 'keydown'].forEach(e => removeEventListener(e, arm)); };
+  }, [cfg.idle, cfg.start, w]);
   const load = async (reload) => {
     try {
       let ww = w; if (!ww || reload) { ww = await call('/api/wall'); applyBackground(ww.bg); setW(ww); }
-      const u = ww.users.find(x => x.id === uid) ? uid : ww.users[0]?.id; if (u !== uid) setUid(u);
+      const first = !w && ww.cfg?.start && ww.cfg.start !== 'last' && ww.users.some(x => x.id === ww.cfg.start) ? ww.cfg.start : null;
+      const u = first || (ww.users.find(x => x.id === uid) ? uid : ww.users[0]?.id); if (u !== uid) setUid(u);
       if (u) setD(await call('/api/wall/' + u)); setOff(false);
     } catch (e) { if (e.status === 401 || e.status === 403) setErr('This display is not authorized.'); else setOff(true); }
   };
@@ -82,6 +92,7 @@ function App() {
   const groups = order.map(p => ({ p, items: all.filter(x => low(x.location) === low(p)) })).filter(g => g.items.length);
   const none = all.filter(x => !x.location || !order.some(p => low(p) === low(x.location)));
   if (none.length) groups.push({ p: 'Other', items: none });
+  const shownGroups = fp ? groups.filter(g => g.p === fp) : groups;
   const label = !cur ? '' : isRun ? 'In progress' : pick ? 'Selected' : cur.start && cur.start <= now ? 'Now' : cur.start ? `Next · ${when(cur.start)}` : 'Open';
   const Row = ({ x }) => html`<div class=${'w-row' + (x.late || x.overdue ? ' late' : '') + (cur && x.taskId === cur.taskId ? ' sel' : '') + (d.active?.task_id === x.taskId ? ' run' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(x); }}>
     <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
@@ -89,8 +100,8 @@ function App() {
     <span class="tm">${d.active?.task_id === x.taskId ? I('play', 18) : when(x.start)}</span></div>`;
 
   return html`<div class="w">
-    <div class="w-top"><${Clock}/>
-      <button class="w-plus" aria-label="New chore" onClick=${() => setAdding(true)}>${I('plus', 30, { w: 2.2 })}</button>
+    <div class="w-top">${show('clock') ? html`<${Clock}/>` : html`<div></div>`}
+      ${show('add') && html`<button class="w-plus" aria-label="New chore" onClick=${() => setAdding(true)}>${I('plus', 30, { w: 2.2 })}</button>`}
       <div class="w-people">${w.users.map(u => html`<button class=${u.id === uid ? 'on' : ''} onClick=${() => { if (u.id !== uid) { setUid(u.id); setD(null); choose(null); } }}><${Av} u=${u}/>${u.name}</button>`)}</div></div>
     <div class="w-main">
       <div class="w-col">
@@ -103,25 +114,26 @@ function App() {
               <button class="ok" onClick=${() => act('done', cur)}>${I('check', 26, { w: 2.6 })}Done</button>
               <button onClick=${() => act('later', cur)}>${I('forward', 24)}Later</button>
             </div>
-            ${w.users.length > 1 && html`<div class="w-for">${w.users.map(u => html`<button class=${(cur.assignee || uid) === u.id ? 'on' : ''} disabled=${(cur.assignee || uid) === u.id}
+            ${w.users.length > 1 && show('forWhom') && html`<div class="w-for">${w.users.map(u => html`<button class=${(cur.assignee || uid) === u.id ? 'on' : ''} disabled=${(cur.assignee || uid) === u.id}
               onClick=${async () => { try { await call(`/api/wall/${uid}/assign`, { task: cur.taskId, user: u.id }); choose(null); await load(); } catch { setOff(true); } }}><${Av} u=${u}/>${u.name}</button>`)}</div>`}
             ${pick && !isRun && html`<button class="w-back" onClick=${() => choose(null)}>Back to plan</button>`}
           </div>`
         : html`<div class="w-hero idle"><div class="lab">Now</div><div class="t">All done</div>${d.doneToday.length ? html`<div class="m">${d.doneToday.length} completed today</div>` : ''}</div>`}
-        ${d.today.length > 0 && html`<div class="w-sec">${I('calendar', 18)}Today<em>${dur(d.today.reduce((a, x) => a + (x.duration || 0), 0))}</em></div>
+        ${show('today') && d.today.length > 0 && html`<div class="w-sec">${I('calendar', 18)}Today<em>${dur(d.today.reduce((a, x) => a + (x.duration || 0), 0))}</em></div>
           <div class="w-list w-line">${d.today.map(x => html`<div class=${'w-row' + (cur && x.taskId === cur.taskId ? ' sel' : '') + (x.start && x.start <= now && x.end > now ? ' now' : '')} onClick=${() => choose(x)}>
             <span class="tm">${x.start ? hm(x.start) : ''}</span><div class="tt"><b>${x.title}</b><span>${x.location || ''}${x.location ? ' · ' : ''}${dur(x.duration)}</span></div></div>`)}</div>`}
-        ${d.waiting.length > 0 && html`<div class="w-sec">${I('clock', 18)}Waiting</div><div class="w-list">${d.waiting.map(x => html`<div class="w-row waiting">
+        ${show('waiting') && d.waiting.length > 0 && html`<div class="w-sec">${I('clock', 18)}Waiting</div><div class="w-list">${d.waiting.map(x => html`<div class="w-row waiting">
           <button class="chk" disabled></button><div class="tt"><b>${x.title}</b><span>${x.wait_event ? x.wait_event.replace(/_/g, ' ') : ''}${x.wait_until ? ' · ' + hm(x.wait_until) : ''}</span></div>
           <button class="side" onClick=${() => act('ready', x)}>Ready</button></div>`)}</div>`}
-        ${d.doneToday.length > 0 && html`<div class="w-done">${d.doneToday.slice(0, 10).map(x => html`<span>${I('check', 16, { w: 2.4 })}${x.title}</span>`)}</div>`}
+        ${show('done') && d.doneToday.length > 0 && html`<div class="w-done">${d.doneToday.slice(0, 10).map(x => html`<span>${I('check', 16, { w: 2.4 })}${x.title}</span>`)}</div>`}
       </div>
       <div class="w-col w-over">
-        ${(d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class="w-row" key=${x.taskId}>
+        ${show('todos') && (d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class="w-row" key=${x.taskId}>
           <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
           <div class="tt"><b>${x.title}</b><span>${[x.due && new Date(x.due + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), x.points && `${x.points.done}/${x.points.all}`].filter(Boolean).join(' · ')}</span></div>
           ${x.people?.length > 1 && html`<span class="w-avs">${x.people.map(id => w.users.find(u => u.id === id)).filter(Boolean).map(u => html`<${Av} u=${u}/>`)}</span>`}</div>`)}</div>`}
-        ${groups.length ? groups.map(g => html`<div class="w-sec">${I('pin', 18)}${g.p}<em>${g.items.length}</em></div><div class="w-list">${g.items.map(x => html`<${Row} key=${x.taskId} x=${x}/>`)}</div>`)
+        ${show('places') && show('placeFilter') && groups.length > 1 && html`<div class="w-fp">${[['', 'All'], ...groups.map(g => [g.p, g.p])].map(([v, l]) => html`<button class=${fp === v ? 'on' : ''} onClick=${() => setFp(v)}>${l}</button>`)}</div>`}
+        ${!show('places') ? '' : shownGroups.length ? shownGroups.map(g => html`<div class="w-sec">${I('pin', 18)}${g.p}<em>${g.items.length}</em></div><div class="w-list">${g.items.map(x => html`<${Row} key=${x.taskId} x=${x}/>`)}</div>`)
           : !(d.todos || []).length && html`<div class="w-empty">${I('check', 56, { w: 2.2 })}<div>Nothing open</div></div>`}
       </div>
     </div>

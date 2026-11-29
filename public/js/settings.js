@@ -2,6 +2,7 @@ import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toas
 import { I } from './icons.js';
 import { PictureCell } from './avatar.js';
 import { BookingLinks } from './bookings.js';
+import { TabletSettings } from './tablet.js';
 import { rankOrder, PlaceInput } from './eventsheet.js';
 import { passkeysSupported, createPasskey, getPasskey } from './passkey.js';
 import { BACKGROUNDS, applyBackground } from './backgrounds.js';
@@ -402,6 +403,7 @@ export default function SettingsView() {
     <${Group} id="cal" icon="calendar" color="#ff375f" title="Calendars" sub=${cals ? `${cals} connected` : 'Connect Google, Exchange, Vikunja'}><${Calendars}/><${Ranking}/></${Group}>
     <${Group} id="plan" icon="clock" color="#0a84ff" title="Planning" sub=${'Work ' + hrs}><${Hours}/><${Home}/><${Fixed}/></${Group}>
     <${Group} id="booking" icon="share" color="#32d74b" title="Booking" sub="Links to book a time with you"><${BookingLinks}/></${Group}>
+    <${Group} id="tablet" icon="board" color="#ff6b6b" title="Tablet" sub="Wall display and Home Assistant: who, what, in which order"><${TabletSettings}/></${Group}>
     <${Group} id="notify" icon="bell" color="#ff9f0a" title="Notifications"><${Notify}/></${Group}>
     <${Group} id="look" icon="sun" color="#30b0c7" title="Appearance" sub=${bg}><${Appearance}/></${Group}>
     <${Group} id="devices" icon="shield" color="#34c759" title="Devices & Access" sub="Signed-in devices, tokens"><${Sect} t="Devices"/><div class="box"><${Sessions}/></div>${isMac && html`<${MacBar}/>`}<${Tokens}/></${Group}>

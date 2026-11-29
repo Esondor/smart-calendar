@@ -10,6 +10,7 @@ import { recordFailure } from './policy.js';
 import { getPlan, parseKey, calendarEvents, joinLink, busyOf, shownBusy, markDirty, winOf } from './planner.js';
 import { hiddenEvents } from './conflicts.js';
 import { taskById, membersOf, projectIdsFor, projectPlaces, isMember, DEFAULT_PLACES } from './models.js';
+import { tabletOf, tabletProjects, tabletPeople, tabletPlaces } from './tablet.js';
 import * as A from './actions.js';
 import { notify } from './notify.js';
 import { bus, notifyUsers } from './bus.js';
@@ -35,11 +36,8 @@ function tokenFrom(req, kind) {
 }
 // the wall's project(s): the display owner's projects with "Wall display" on (else the one with places). This is the one
 // place where everyone sees everyone's tasks, and only the tasks of these projects
-export function wallProjects(ownerId) {
-  const ps = projectIdsFor(ownerId).map(id => get('SELECT * FROM projects WHERE id = ? AND archived = 0', id)).filter(Boolean);
-  const on = ps.filter(p => J(p.meta, {}).wall === true);
-  return (on.length ? on : ps.filter(p => projectPlaces(p))).map(p => p.id);
-}
+// (Settings → Tablet: chosen projects; else Wall display on; else with places; else every shared project)
+export const wallProjects = ownerId => tabletProjects(ownerId);
 const household = uid => [...new Set([uid, ...all('SELECT DISTINCT y.user_id FROM project_members x JOIN project_members y ON x.project_id = y.project_id WHERE x.user_id = ?', uid).map(r => r.user_id)])];
 
 // ---------- day view data shared by the menu bar, Home Assistant and the wall ----------
@@ -171,7 +169,7 @@ export default async function extRoutes(app) {
   // what the wall shows too (the household project(s)), so nothing private of theirs leaves the app
   app.get('/api/ext/household', async req => {
     const { u } = tokenFrom(req, 'api'), pids = wallProjects(u.id);
-    const ids = [...new Set([u.id, ...pids.flatMap(pid => membersOf(pid).map(m => m.id))])];
+    const ids = tabletPeople(u.id, pids);
     return { me: u.id, users: ids.map(id => get('SELECT id, name, color FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean)
       .map(x => ({ ...x, ...dayData(x.id, x.id === u.id ? {} : { only: pids }) })) };
   });
@@ -268,15 +266,17 @@ export default async function extRoutes(app) {
   // ----- wall display (Bearer display token) -----
   const wallUser = (req) => {
     const { t } = tokenFrom(req, 'display'), pids = wallProjects(t.user_id), fixed = J(t.users, []);
-    const members = [...new Set(pids.flatMap(pid => membersOf(pid).map(m => m.id)))];
-    const ids = fixed.length ? fixed.filter(id => members.includes(id)) : members;
+    // the people: a display made for some only keeps them (in the tablet's order); else as set in Settings → Tablet
+    const order = tabletPeople(t.user_id, pids, { ...tabletOf(t.user_id), hide: [] }), shown = tabletPeople(t.user_id, pids);
+    const ids = fixed.length ? order.filter(id => fixed.includes(id)) : shown;
     const uid = +req.params.uid; if (req.params.uid && !ids.includes(uid)) throw httpErr(403, 'Not on this display');
     // a task of the wall's projects only
     const task = id => { const x = get('SELECT project_id FROM tasks WHERE id = ?', +id); if (!x || !pids.includes(x.project_id)) throw httpErr(404, 'Not found'); return x; };
     return { t, ids, uid, pids, task };
   };
-  app.get('/api/wall', async req => { const { t, ids, pids } = wallUser(req); const places = [...new Set(pids.map(pid => get('SELECT name, meta FROM projects WHERE id = ?', pid)).filter(Boolean).flatMap(p => projectPlaces(p) || []))];
-    return { places: places.length ? places : DEFAULT_PLACES, bg: J(get('SELECT settings FROM users WHERE id = ?', t.user_id)?.settings, {}).view?.bg || 'dusk', users: ids.map(id => get('SELECT id, name, color, avatar FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean) }; });
+  app.get('/api/wall', async req => { const { t, ids, pids } = wallUser(req), cfg = tabletOf(t.user_id);
+    return { places: tabletPlaces(t.user_id, pids, cfg), cfg: { start: cfg.start, idle: cfg.idle, defPlace: cfg.defPlace, show: cfg.show, scale: cfg.scale },
+      bg: cfg.bg || J(get('SELECT settings FROM users WHERE id = ?', t.user_id)?.settings, {}).view?.bg || 'dusk', users: ids.map(id => get('SELECT id, name, color, avatar FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean) }; });
   app.get('/api/wall/:uid', async req => { const { uid, pids } = wallUser(req); return dayData(uid, { only: pids }); });
   app.post('/api/wall/:uid/done', async req => {
     const { uid, task } = wallUser(req), tid = +req.body?.task; task(tid);

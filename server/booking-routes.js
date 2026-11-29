@@ -5,6 +5,7 @@ import { isMember, contactsOf } from './models.js';
 import { listClashes, dismissClash, userTag } from './conflicts.js';
 import { findSlots, checkTime, inboxOf, answerBooking, answerHold, saveLink, linkOut, linkByToken, book, bookGroup, bookWith } from './booking.js';
 import { notifyUsers } from './bus.js';
+import { tabletView, saveTablet } from './tablet.js';
 
 const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 
@@ -32,6 +33,10 @@ export default async function bookingRoutes(app) {
     notifyUsers([uid], 'inbox');
     return center(uid);
   });
+
+  // ---------- the tablet (Settings → Tablet): what it shows; the display reads it every minute ----------
+  app.get('/api/tablet', async req => tabletView(req.user.id));
+  app.put('/api/tablet', async req => { saveTablet(req.user.id, req.body || {}); notifyUsers([req.user.id], 'plan'); return tabletView(req.user.id); });
 
   // ---------- your booking links ----------
   app.get('/api/booking-links', async req => all('SELECT * FROM booking_links WHERE user_id = ? ORDER BY id', req.user.id).map(linkOut));

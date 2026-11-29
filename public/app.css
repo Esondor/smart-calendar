@@ -1323,3 +1323,8 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .filters .frow select{flex:1;min-width:0;width:auto}
 .filters .frow .wheelw{flex:1;min-width:0}
 .wheel .wi{justify-content:center;text-align:center}
+
+/* Settings → Tablet */
+.tset .icon{width:28px;height:28px;min-width:28px;min-height:28px;padding:0}
+.tset .icon.flip .ic{transform:rotate(180deg)}
+.tset .swatches button:first-child{font-weight:700;color:var(--muted);background:var(--fill)}

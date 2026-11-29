@@ -92,3 +92,8 @@ body.wall{overflow:hidden;font-size:19px}
 }
 img.avatar{object-fit:cover;border-radius:50%;display:inline-block}
 .w-avs{display:inline-flex;flex:none}.w-avs .avatar{width:28px;height:28px;font-size:11px;margin-left:-6px;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+
+/* place filter (Settings → Tablet) */
+.w-fp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.w-fp button{border:0;border-radius:999px;padding:10px 18px;font:inherit;font-size:17px;font-weight:600;background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);cursor:pointer}
+.w-fp button.on{background:#fff;color:#111}
