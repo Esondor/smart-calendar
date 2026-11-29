@@ -1,6 +1,7 @@
 // The sheet of a calendar event (Calendar and Now): title, day, time, calendar; whether it blocks, travel time;
 // the times it may be moved to (an hours set, e.g. a doctor's opening hours) and buttons to move it to the next free time.
-import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN } from './lib.js';
+export { SwitchN };
 import { I } from './icons.js';
 
 export const googleCals = () => S.state.accounts.filter(a => a.kind === 'google' && a.status === 'ok').flatMap(a => a.calendars.filter(c => c.writable && c.id !== S.state.settings?.plan?.calendarId).map(c => ({ ...c, acc: a.id })));
@@ -209,12 +210,6 @@ export function hoursAt(ms) {
 }
 export const lastUsed = (k, v) => { try { if (v === undefined) return localStorage.getItem('last-' + k); if (v != null && v !== '') localStorage.setItem('last-' + k, String(v)); } catch {} return null; };
 // several choices in one: the knob slides to the one picked
-// the knob is liquid: its leading edge goes first and the trailing one follows, both overshooting a little
-export function SwitchN({ opts, value, set, wide = false }) {
-  const i = Math.max(0, opts.findIndex(([v]) => v === value)), prev = useRef(i), dir = i > prev.current ? ' fwd' : i < prev.current ? ' back' : '';
-  useEffect(() => { prev.current = i; });
-  return html`<div class=${'swn' + dir + (wide ? ' wide' : '')} style=${{ '--n': opts.length, '--i': i }}><i class="knob"></i>${opts.map(([v, l], k) => html`<button type="button" class=${k === i ? 'on' : ''} onClick=${() => set(v)}>${l}</button>`)}</div>`;
-}
 // your hours to plan in: each set of hours, or all of them together ("All day": never at night)
 export const hoursOpts = (all = true) => [...Object.keys(S.state.settings?.hours || { work: 1, personal: 1 }).map(n => [n, cap(n)]), ...(all ? [['all', 'All day']] : [])];
 export const Switch2 = ({ a, b, right, set }) => html`<${SwitchN} wide opts=${[[false, a], [true, b]]} value=${!!right} set=${set}/>`;
@@ -262,7 +257,7 @@ export async function newAppointment(at = null, end = null, pre = {}) {
           ${f.win ? html`<div class=${'cell' + bad('between')}><span>Between</span><span class="row" style="gap:6px;flex:none"><input class="t24" value=${f.ws} onChange=${x => set({ ws: n24(x.target.value) || f.ws })}/>–<input class="t24" value=${f.we} onChange=${x => set({ we: n24(x.target.value) || f.we })}/></span></div>
             <div class=${'cell' + bad('days')}><div class="seg days">${WD.map(([d, l]) => html`<button type="button" class=${f.days.includes(d) ? 'on' : ''} onClick=${() => set({ days: f.days.includes(d) ? f.days.filter(x => x !== d) : [...f.days, d] })}>${l}</button>`)}</div></div>`
           : html`<div class="cell"><span>In</span><${SwitchN} opts=${hoursOpts()} value=${f.when} set=${v => set({ when: v })}/></div>`}
-          <div class="cell ncell"><span>Priority</span><div class="seg ch pri">${PRIS.map(([i, l]) => html`<button type="button" class=${f.priority === i ? 'on' : ''} style=${f.priority === i ? { background: priColor(i), color: '#fff' } : null} onClick=${() => set({ priority: i })}>${l}</button>`)}</div></div>
+          <div class="cell ncell"><span>Priority</span><${SwitchN} wide cls="pri" opts=${PRIS} value=${f.priority} color=${priColor} set=${v => set({ priority: v })}/></div>
           ${f.dd && f.priority > 0 && html`<div class="cell rise"><span></span><span class="row" style="gap:6px"><i style=${{ background: `linear-gradient(90deg,${priColor(f.priority)},${priColor(0)})` }}></i>ASAP by ${DN[new Date(fromIso(f.dd)).getDay()]} ${SH(fromIso(f.dd))}${f.dt ? ', ' + f.dt : ''}</span></div>`}`}
         ${cals.length > 0 && html`<div class="cell"><span>Calendar</span><select value=${f.cal} onChange=${x => set({ cal: x.target.value })}>${plan && html`<option value="">Plan calendar</option>`}${cals.map(c => html`<option value=${c.id}>${c.name}</option>`)}</select></div>`}
         <div class="cell"><span>Place</span><${PlaceInput} value=${f.location} onChange=${v => set({ location: v })} onTravel=${plan ? m => set({ travel: m }) : null} travel=${f.travel}/></div>

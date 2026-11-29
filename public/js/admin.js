@@ -1,5 +1,5 @@
 // Admin panel: server setup, users + roles, access policy, IP bans, audit log, system log, status.
-import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toast, confirmDialog, openModal, when, Avatar , copyText, CopyRow, dh } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toast, confirmDialog, openModal, when, Avatar , copyText, CopyRow, dh, SwitchN } from './lib.js';
 import { I } from './icons.js';
 
 const TABS = [['overview', 'Overview'], ['users', 'Users'], ['displays', 'Displays'], ['access', 'Security'], ['server', 'Server'], ['audit', 'Audit Log'], ['logs', 'System Log']];
@@ -129,7 +129,7 @@ function LogTable({ kind }) {
   const KINDS = [['', 'All'], ['login', 'Sign-ins'], ['login.fail', 'Failed'], ['user', 'Users'], ['ip', 'Bans'], ['policy', 'Policy'], ['account', 'Calendars']];
   const LV = [['', 'All'], ['error', 'Errors'], ['warn', 'Warnings'], ['info', 'Info']];
   return html`<div class="box">
-    <div class="filters"><div class="seg">${(kind === 'audit' ? KINDS : LV).map(([k, l]) => html`<button class=${f === k ? 'on' : ''} onClick=${() => setF(k)}>${l}</button>`)}</div><span class="grow"></span><button class="icon" title="Refresh" onClick=${reload}>${I('repeat', 16)}</button></div>
+    <div class="filters"><${SwitchN} opts=${kind === 'audit' ? KINDS : LV} value=${f} set=${setF}/><span class="grow"></span><button class="icon" title="Refresh" onClick=${reload}>${I('repeat', 16)}</button></div>
     <table style="width:100%;font-size:13.5px;border-collapse:collapse">
       ${rows.map(r => kind === 'audit' ? html`<tr style="border-top:1px solid var(--line)"><td class="hint" style="white-space:nowrap;padding:4px 8px 4px 0">${when(r.at)}</td>
           <td><span class=${'chip' + (/fail|^ip\.ban|disable|delete|blocked/.test(r.kind) ? ' late' : '')}>${r.kind}</span></td><td>${r.actor || ''}${r.target && r.target !== r.actor ? html` · <b>${r.target}</b>` : ''}</td><td class="hint">${r.detail}</td><td class="hint"><code>${r.ip || ''}</code></td></tr>`
@@ -207,8 +207,10 @@ function Smtp() {
   const inp = (k, w, ph, t = 'text') => html`<input style=${{ width: w + 'px' }} type=${t} value=${f[k] || ''} placeholder=${ph} onInput=${e => setF({ ...f, [k]: e.target.value })}/>`;
   return html`<div class="sect">E-mail</div><div class="box">
     <div class="cell"><span>Server</span>${inp('host', 220, 'smtp.example.com')}<input style="width:70px" type="number" value=${f.port || ''} placeholder=${f.security === 'ssl' ? '465' : '587'} onInput=${e => setF({ ...f, port: +e.target.value })}/></div>
-    <div class="cell"><span>Provider</span><div class="seg">${[['iCloud', { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }], ['Gmail', { host: 'smtp.gmail.com', port: 587, security: 'starttls' }], ['Outlook', { host: 'smtp.office365.com', port: 587, security: 'starttls' }]].map(([l, v]) => html`<button class=${f.host === v.host ? 'on' : ''} onClick=${() => setF({ ...f, ...v })}>${l}</button>`)}</div></div>
-    <div class="cell"><span>Security</span><div class="seg">${[['starttls', 'STARTTLS'], ['ssl', 'SSL/TLS'], ['none', 'None']].map(([v, l]) => html`<button class=${f.security === v ? 'on' : ''} onClick=${() => setF({ ...f, security: v })}>${l}</button>`)}</div></div>
+    <div class="cell"><span>Provider</span>${(() => { const P = [['iCloud', { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }], ['Gmail', { host: 'smtp.gmail.com', port: 587, security: 'starttls' }], ['Outlook', { host: 'smtp.office365.com', port: 587, security: 'starttls' }]];
+      return P.some(([, v]) => v.host === f.host) ? html`<${SwitchN} opts=${P.map(([l, v]) => [v.host, l])} value=${f.host} set=${h => setF({ ...f, ...P.find(([, v]) => v.host === h)[1] })}/>`
+        : html`<div class="seg">${P.map(([l, v]) => html`<button class="" onClick=${() => setF({ ...f, ...v })}>${l}</button>`)}</div>`; })()}</div>
+    <div class="cell"><span>Security</span><${SwitchN} opts=${[['starttls', 'STARTTLS'], ['ssl', 'SSL/TLS'], ['none', 'None']]} value=${f.security} set=${v => setF({ ...f, security: v })}/></div>
     <div class="cell stack"><span>User</span>${inp('user', 240, '')}</div>
     <div class="cell stack"><span>Password</span><input style="width:240px" type="password" autocomplete="new-password" value=${pass} placeholder=${f.hasPass ? 'Saved' : ''} onInput=${e => setPass(e.target.value)}/></div>
     <div class="cell stack"><span>Sender</span>${inp('from', 240, 'Smart Calendar <calendar@example.com>')}</div>
@@ -267,7 +269,7 @@ export default function AdminView() {
   }, []);
   if (!S.state.me.is_admin) return html`<div class="empty">Admins only.</div>`;
   return html`<div class="set" style="max-width:1100px" ref=${root}>
-    <div class="filters" style="margin-bottom:14px"><div class="seg adm-tabs">${TABS.map(([k, l]) => html`<button class=${tab === k ? 'on' : ''} onClick=${() => go(k)}>${l}</button>`)}</div>
+    <div class="filters" style="margin-bottom:14px"><${SwitchN} cls="adm-tabs" opts=${TABS} value=${tab} set=${go}/>
       <select class="adm-pick" value=${tab} onChange=${e => go(e.target.value)}>${TABS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></div>
     ${tab === 'overview' ? html`<${Overview} go=${go}/>` : tab === 'users' ? html`<${Users}/>` : tab === 'access' ? html`<${Access}/>` : tab === 'server' ? html`<${ServerBox}/><${Smtp}/>` : tab === 'displays' ? html`<${Displays}/>` : html`<${LogTable} kind=${tab === 'audit' ? 'audit' : 'logs'} key=${tab}/>`}
   </div>`;

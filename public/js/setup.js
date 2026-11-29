@@ -1,5 +1,5 @@
 // First-run setup: install the app, connect calendars, choose chore hours, enable reminders.
-import { html, useState, useEffect, S, api, post, patch, load, toast, DN } from './lib.js';
+import { html, useState, useEffect, S, api, post, patch, load, toast, DN, SwitchN } from './lib.js';
 import { I } from './icons.js';
 
 const putSettings = async p => { const s = await api('/api/settings', { method: 'PUT', body: { ...S.state.settings, ...p } }); S.set({ settings: s }); };
@@ -19,7 +19,7 @@ function Install() {
   const prompt = window.installPrompt;
   return html`<div>
     ${prompt && html`<button class="pri" style="font-size:15px;padding:9px 16px;margin-bottom:10px" onClick=${async () => { await prompt.prompt(); window.installPrompt = null; tick(x => x + 1); }}>${I('plus', 16)}Install</button>`}
-    <div class="seg" style="margin-bottom:8px">${Object.entries(HOW).map(([k, [label]]) => html`<button class=${os === k ? 'on' : ''} onClick=${() => setOs(k)}>${label}</button>`)}</div>
+    <div style="margin-bottom:8px"><${SwitchN} opts=${Object.entries(HOW).map(([k, [label]]) => [k, label])} value=${os} set=${setOs}/></div>
     ${HOW[os][1]}
   </div>`;
 }
@@ -64,7 +64,7 @@ export default function SetupView() {
         <button disabled=${!ics || busy} onClick=${() => run(async () => { const r = await post('/api/accounts/ics', { label: 'Work', url: ics }); if (r.status !== 'ok') throw new Error(r.error); setIcs(''); }, 'Added')}>Add</button></div>
     </${Step}>`}
     <${Step} n=${g.length ? 4 : 3} title="Time for Chores" done=${!!curPreset}>
-      <div class="seg">${PRESETS.map(([name, hours]) => html`<button class=${curPreset === name ? 'on' : ''} onClick=${() => run(() => putSettings({ hours: { ...s.hours, personal: hours } }))}>${name}</button>`)}</div>
+      <${SwitchN} opts=${PRESETS.map(([name]) => [name, name])} value=${curPreset} set=${name => run(() => putSettings({ hours: { ...s.hours, personal: PRESETS.find(p => p[0] === name)[1] } }))}/>
       ${!curPreset && html`<p class="hint" style="margin:8px 0 0">Custom – see Settings.</p>`}
     </${Step}>
     <${Step} n=${g.length ? 5 : 4} title="Reminders" done=${push === 'on'}>

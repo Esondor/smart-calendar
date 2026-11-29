@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick } from './lib.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick, SwitchN } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { blockTime } from './now.js';
@@ -506,7 +506,7 @@ export default function CalendarView() {
   return html`<div class="cal" style=${{ '--hh': hh + 'px', '--cw': cw + 'px', '--gut': GUT + 'px', '--rowh': rowH + 'px' }}>
     <div class="ptools" style="padding-bottom:8px">
       <b style="font-size:17px;min-width:150px">${title}</b>
-      <div class="seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => html`<button class=${mode === k ? 'on' : ''} onClick=${() => switchMode(k)}>${l}</button>`)}</div>
+      <${SwitchN} opts=${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} value=${mode} set=${switchMode}/>
       <span class="grow"></span>
       <button class="icon calnav" title="Previous" onClick=${() => step(-1)}>${I('left')}</button>
       <button onClick=${today}>Today</button>

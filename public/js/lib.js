@@ -80,6 +80,14 @@ const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'
 export const SH = ms => { const d = new Date(ms); return `${d.getDate()} ${MN[d.getMonth()]}`; };
 export const dayLabel = ms => { const t = startOfDay(Date.now()), d = startOfDay(ms); return d === t ? 'today' : d === addDays(t, 1) ? 'tomorrow' : d === addDays(t, -1) ? 'yesterday' : `${DN[new Date(ms).getDay()]} ${SH(ms)}`; };
 export const when = ms => ms ? `${dayLabel(ms)} ${hm(ms)}` : '';
+// one of several choices: the knob is liquid, its leading edge goes first and the trailing one follows, both overshooting a
+// little. opts: [value, label, { title, disabled }]; color: the knob's color for a value (Priority: green → red)
+export function SwitchN({ opts, value, set, wide = false, color = null, cls = '' }) {
+  const i = Math.max(0, opts.findIndex(([v]) => v === value)), prev = useRef(i), dir = i > prev.current ? ' fwd' : i < prev.current ? ' back' : '';
+  useEffect(() => { prev.current = i; });
+  return html`<div class=${'swn' + dir + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} style=${{ '--n': opts.length, '--i': i, ...(color ? { '--kc': color(opts[i]?.[0]) } : {}) }}><i class="knob"></i>${opts.map(([v, l, o = {}], k) =>
+    html`<button type="button" class=${k === i ? 'on' : ''} title=${o.title || null} disabled=${o.disabled || null} onClick=${() => set(v)}>${l}</button>`)}</div>`;
+}
 // quick add: one line → what it is. "Dentist tue 15:00 1h @Main St", "Tax return by fri 2h !!", "Call mum tomorrow 18-18:30",
 // German too ("Zahnarzt morgen um 15 Uhr", "bis Fr"; not "do" / "so", they are ordinary words). A time makes it an appointment, otherwise a task. What is not read stays the title.
 const WDN = [['sun', 'sunday', 'sonntag'], ['mon', 'monday', 'mo', 'montag'], ['tue', 'tues', 'tuesday', 'di', 'dienstag'], ['wed', 'wednesday', 'mi', 'mittwoch'],
@@ -206,7 +214,10 @@ export function openModal(render_) {   // render_(close) → vnode
       if (p.d > 90) { p.m.style.transform = 'translateY(100%)'; setTimeout(() => close(null), 160); } else p.m.style.transform = ''; });
     const Wrap = () => html`<div class="modalbg" onMouseDown=${e => { if (e.target === e.currentTarget) close(null); }} onKeyDown=${e => { if (e.key === 'Escape') close(null); }}>${render_(close)}</div>`;
     render(html`<${Wrap} />`, host); addX();
-    setTimeout(() => host.querySelector('input:not([type=checkbox]),select,textarea')?.focus(), 30);
+    // focus the first field without scrolling the sheet: it always opens at its top (title and handle in place)
+    const top = () => { const m = host.querySelector('.modal'); if (m) m.scrollTop = 0; };
+    setTimeout(() => { host.querySelector('input:not([type=checkbox]),select,textarea')?.focus({ preventScroll: true }); top(); }, 30);
+    setTimeout(top, 320);
   });
 }
 // small dialog with minutes quick-picks
@@ -216,7 +227,7 @@ export function askMinutes(title, vals, def, textHint) {
       const [m, setM] = useState(def), [t, setT] = useState('');
       const ok = () => close({ m: +m, t: t.trim() });
       return html`<div class="modal sm" onKeyDown=${e => e.key === 'Enter' && ok()}><h3>${title}</h3>
-        <div class="seg">${vals.map(v => html`<button type="button" class=${+m === v ? 'on' : ''} onClick=${() => setM(v)}>${v} min</button>`)}</div>
+        <${SwitchN} opts=${vals.map(v => [v, v + ' min'])} value=${+m} set=${setM}/>
         ${textHint && html`<input type="text" style="width:100%;margin-top:10px" placeholder=${textHint} value=${t} onInput=${e => setT(e.target.value)}/>`}
         <div class="acts"><button onClick=${() => close(null)}>Cancel</button><button class="pri" onClick=${ok}>OK</button></div></div>`;
     };

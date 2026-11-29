@@ -672,7 +672,7 @@ body,body.wall{background:transparent}
   background:rgba(255,255,255,.12);color:var(--ink);box-shadow:none;border:0;z-index:3}
 @media (max-width:860px){
   .modal>.mclose{top:14px;right:14px;width:32px;height:32px;min-width:32px;min-height:32px}
-  .modal::before{content:"";position:sticky;top:-12px;display:block;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin:-8px auto 10px}
+  .modal::before{content:"";position:sticky;top:0;z-index:4;display:block;flex:none;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin:-8px auto 10px}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
 /* toast with Undo */
@@ -1211,7 +1211,7 @@ aside.files .nbtn button:not(.pri){background:var(--fill)}
 @media (max-width:860px){.pvwrap .ptools .avs,.ptools>.avs{display:none}}
 
 @media (max-width:860px){.ptools button.icon{width:36px;min-width:36px;height:36px;min-height:36px}.ptools{gap:4px}}
-@media (max-width:860px){.ptools .seg.pvseg button{padding:6px 11px;font-size:13px}}
+@media (max-width:860px){.ptools .swn.pvseg button{padding:6px 11px;font-size:13px}}
 /* task form: When (No Time / Auto / Fixed) under the title, the rest under More */
 .tedit .ttl,.appt>.ttl{display:block;-webkit-appearance:none;appearance:none;min-height:40px;color:var(--ink);opacity:1;visibility:visible}
 .tedit .whensw{margin-top:12px}.tedit .whensw .swn{display:grid;width:100%}
@@ -1277,3 +1277,13 @@ img.avatar{object-fit:cover;padding:0;background:var(--fill)}
 .modal.fixh{min-height:min(640px,86vh);display:flex;flex-direction:column}
 @media (max-width:860px){.modal.fixh{height:92dvh;max-height:92dvh;min-height:0}}
 .modal.fixh .acts{margin-top:auto}
+
+.swn .knob{background:var(--kc,var(--acc))}
+.swn button:disabled{opacity:.35}
+
+/* who to show on a shared board: just the pictures, each on or off (all on = everyone) */
+.pfilter{gap:2px;padding:3px}
+.pfilter button{padding:2px;border-radius:50%;background:none;opacity:.38;transition:opacity .18s,box-shadow .18s,transform .18s}
+.pfilter button.on{background:none;opacity:1;box-shadow:0 0 0 2px var(--acc)}
+.pfilter button:active{transform:scale(.92)}
+.pfilter button{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;justify-content:center;flex:none}.pfilter button .avatar{margin:0}

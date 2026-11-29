@@ -1,4 +1,4 @@
-import { html, useState, S, post, load, toast, startOfDay, addDays, when, dh, hm, Avatar, projectById, recurText, PRI, SH, fromIso, priColor, isAppt } from './lib.js';
+import { html, useState, S, post, load, toast, startOfDay, addDays, when, dh, hm, Avatar, projectById, recurText, PRI, SH, fromIso, priColor, isAppt, SwitchN } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 
@@ -43,7 +43,7 @@ export default function TasksView() {
   G[6][1].sort((a, b) => (b.done_at || 0) - (a.done_at || 0));
   return html`<div class="list">
     <div class="filters">
-      <div class="seg"><button class=${mine ? 'on' : ''} onClick=${() => setMine(true)}>Mine</button><button class=${!mine ? 'on' : ''} onClick=${() => setMine(false)}>Everyone</button></div>
+      <${SwitchN} opts=${[[true, 'Mine'], [false, 'Everyone']]} value=${!!mine} set=${setMine}/>
       <select value=${pid} onChange=${e => setPid(e.target.value)}><option value="">All Projects</option>${st.projects.map(p => html`<option value=${p.id}>${p.name}</option>`)}</select>
       <input type="search" placeholder="Search" value=${q} onInput=${e => setQ(e.target.value)} style="flex:1;min-width:140px"/>
     </div>

@@ -1,4 +1,4 @@
-import { html, useState, useEffect, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor, People, peopleOf, pickPeople, projectById, Checklist } from './lib.js';
+import { html, useState, useEffect, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor, People, peopleOf, pickPeople, projectById, Checklist, SwitchN } from './lib.js';
 import { openTask } from './taskedit.js';
 import { findTime } from './bookings.js';
 import { I } from './icons.js';
@@ -34,8 +34,8 @@ export async function projectSettings(p) {
       <div style="display:grid;gap:10px">
         <input type="text" placeholder="Name" value=${f.name} onInput=${e => set({ name: e.target.value })}/>
         <div class="row">${COLORS.map(c => html`<button type="button" style=${{ background: c, width: '26px', height: '26px', padding: 0, borderRadius: '6px', outline: f.color === c ? '3px solid var(--ink)' : 'none' }} onClick=${() => set({ color: c })}></button>`)}</div>
-        ${html`<label class="row"><span class="hint" style="width:110px">Layout</span><div class="seg"><button type="button" class=${f.kind === 'board' ? 'on' : ''} onClick=${() => set({ kind: 'board' })}>Board</button><button type="button" class=${f.kind === 'outline' ? 'on' : ''} onClick=${() => set({ kind: 'outline' })}>Outline</button></div></label>`}
-        <label class="row"><span class="hint" style="width:110px">Hours</span><div class="seg">${sch.map(n => html`<button type="button" class=${f.schedule === n ? 'on' : ''} onClick=${() => set({ schedule: n })}>${n.charAt(0).toUpperCase() + n.slice(1)}</button>`)}</div></label>
+        ${html`<label class="row"><span class="hint" style="width:110px">Layout</span><${SwitchN} opts=${[['board', 'Board'], ['outline', 'Outline']]} value=${f.kind} set=${v => set({ kind: v })}/></label>`}
+        <label class="row"><span class="hint" style="width:110px">Hours</span><${SwitchN} opts=${sch.map(n => [n, n.charAt(0).toUpperCase() + n.slice(1)])} value=${f.schedule} set=${v => set({ schedule: v })}/></label>
         <label class="row"><span class="hint" style="width:110px">Columns</span><input type="text" class="grow" value=${f.columns} onInput=${e => set({ columns: e.target.value })}/></label>
         <label class="row"><span class="hint" style="width:110px">Target</span><input type="date" value=${f.target_date || ''} onInput=${e => set({ target_date: e.target.value })}/></label>
         <label class="row"><span class="hint" style="width:110px">Wall display</span><input type="checkbox" checked=${f.wall} onChange=${e => set({ wall: e.target.checked })}/></label>
@@ -95,14 +95,15 @@ function Card({ t, cols, onDragStart }) {
       ${!t.recur && t.col < cols - 1 && html`<button class="sk" title="Move right" onClick=${next}>${I('right', 14)}</button>`}
     </div><${Checklist} t=${t}/></div>`;
 }
-// who to show on a shared board: everyone, one person (all they have, alone or together) or only what is for several people
+// who to show on a shared board: tap the pictures, one or several; everyone selected (the start) is all. Deselecting the
+// last one selects everyone again. value: '' (everyone) or ids joined by commas
 function PersonFilter({ p, value, set }) {
   if ((p.members || []).length < 2) return null;
-  return html`<div class="pfilter"><button class=${'txt' + (!value ? ' on' : '')} onClick=${() => set('')}>All</button>
-    ${p.members.map(m => html`<button class=${value === String(m.id) ? 'on' : ''} title=${m.name} onClick=${() => set(String(m.id))}><${Avatar} id=${m.id}/>${m.id === S.state.me.id ? 'Me' : (m.name || '').split(' ')[0]}</button>`)}
-    <button class=${'txt' + (value === 'both' ? ' on' : '')} onClick=${() => set('both')}>Together</button></div>`;
+  const ids = p.members.map(m => m.id), on = value ? new Set(String(value).split(',').map(Number).filter(x => ids.includes(x))) : new Set(ids);
+  const toggle = id => { const n = new Set(on); n.has(id) ? n.delete(id) : n.add(id); set(!n.size || n.size === ids.length ? '' : [...n].join(',')); };
+  return html`<div class="pfilter">${p.members.map(m => html`<button class=${on.has(m.id) ? 'on' : ''} title=${m.name} aria-pressed=${on.has(m.id)} onClick=${() => toggle(m.id)}><${Avatar} id=${m.id}/></button>`)}</div>`;
 }
-const personMatch = (t, f) => !f ? true : f === 'both' ? peopleOf(t).length > 1 : peopleOf(t).includes(+f) || (t.recur && t.assign_mode === 'rotate');
+const personMatch = (t, f) => { if (!f || f === 'both') return true; const sel = String(f).split(',').map(Number); return peopleOf(t).some(x => sel.includes(x)) || !!(t.recur && t.assign_mode === 'rotate'); };
 
 // whole-project progress (by planned time) and the projected end, against the target date
 function Progress({ p }) {
@@ -144,7 +145,8 @@ export default function ProjectView({ id }) {
   const setWho = v => { setWho0(v); try { localStorage.setItem('pw-' + id, v); } catch {} };
   if (!p) return html`<div class="empty">Project not found.</div>`;
   const pick = v => { setView(v); try { localStorage.setItem('pv-' + id, v); } catch {} };
-  const seg = html`<div class="seg pvseg"><button class=${view === 'overview' ? 'on' : ''} onClick=${() => pick('overview')}>Overview</button><button class=${view === 'detail' || (view === 'order' && p.kind !== 'outline') ? 'on' : ''} onClick=${() => pick('detail')}>${p.kind === 'outline' ? 'Outline' : 'Board'}</button>${p.kind === 'outline' && html`<button class=${view === 'order' ? 'on' : ''} onClick=${() => pick('order')}>Order</button>`}</div>`;
+  const vNow = view === 'overview' ? 'overview' : view === 'order' && p.kind === 'outline' ? 'order' : 'detail';
+  const seg = html`<${SwitchN} cls="pvseg" opts=${[['overview', 'Overview'], ['detail', p.kind === 'outline' ? 'Outline' : 'Board'], ...(p.kind === 'outline' ? [['order', 'Order']] : [])]} value=${vNow} set=${pick}/>`;
   if (view === 'overview') return html`<div class="pvwrap"><div class="ptools">${seg}<${Progress} p=${p}/><span class="grow"></span>
     <span class="avs">${p.members.map(m => html`<${Avatar} id=${m.id}/>`)}</span><${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}<button class="icon" title="Share" aria-label="Share" onClick=${() => share(p)}>${I('people')}</button><button class="icon" title="Project Settings" onClick=${() => projectSettings(p)}>${I('gear')}</button></div><${ProjectFocus} p=${p}/></div>`;
   if (p.kind === 'outline' && view === 'order') return html`<div class="pvwrap"><div class="ptools">${seg}<${Progress} p=${p}/><span class="grow"></span><${TeamButton} p=${p}/>${p.members.length > 1 && html`<button class="icon" title="Find a Time" aria-label="Find a time" onClick=${() => findTime(p)}>${I('calendar')}</button>`}</div><${OrderView} p=${p}/></div>`;

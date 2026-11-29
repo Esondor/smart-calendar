@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toast, confirmDialog, openModal, when, DN, n24, InviteBox } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, post, patch, del, load, toast, confirmDialog, openModal, when, DN, n24, InviteBox, SwitchN } from './lib.js';
 import { I } from './icons.js';
 import { PictureCell } from './avatar.js';
 import { BookingLinks } from './bookings.js';
@@ -195,8 +195,8 @@ function Fixed() {
       <input type="text" class="fxname" value=${f.t} onChange=${e => upd(i, { t: e.target.value })}/>
       <span class="row" style="gap:6px;flex:none"><input class="t24" value=${f.s} onChange=${e => { const v = n24(e.target.value); if (v) upd(i, { s: v }); }}/>–<input class="t24" value=${f.e} onChange=${e => { const v = n24(e.target.value); if (v) upd(i, { e: v }); }}/></span>
       <div class="seg days">${ORDER.map(d => html`<button class=${f.days.includes(d) ? 'on' : ''} onClick=${() => upd(i, { days: f.days.includes(d) ? f.days.filter(x => x !== d) : [...f.days, d] })}>${DN[d].slice(0, 2)}</button>`)}</div>
-      <div class="seg fxmode">${[[true, 'Loose', 'Moves for appointments and to close gaps; ASAP tasks may move it too'], ['asap', 'ASAP', 'Stays, only ASAP tasks may move it'], [false, 'Firm', 'Never moves']].map(([v, l, t]) =>
-        html`<button title=${t} class=${(f.flex === v || (v === true && f.flex !== false && f.flex !== 'asap')) ? 'on' : ''} onClick=${() => upd(i, { flex: v })}>${l}</button>`)}</div>
+      <${SwitchN} cls="fxmode" opts=${[[true, 'Loose', { title: 'Moves for appointments and to close gaps; ASAP tasks may move it too' }], ['asap', 'ASAP', { title: 'Stays, only ASAP tasks may move it' }], [false, 'Firm', { title: 'Never moves' }]]}
+        value=${f.flex === false || f.flex === 'asap' ? f.flex : true} set=${v => upd(i, { flex: v })}/>
       <button class="icon" title="Remove" onClick=${() => putSettings({ fixed: F.filter((_, j) => j !== i) })}>${I('x', 14)}</button></div>`)}
     <div class="cell"><button class="ghost" style="padding-left:0" onClick=${() => putSettings({ fixed: [...F, { id: 'f' + Date.now().toString(36), t: 'Break', days: [1, 2, 3, 4, 5], s: '15:30', e: '15:45' }] })}>${I('plus', 15)}Add</button></div>
   </div>
@@ -241,7 +241,7 @@ function Notify() {
   </div>
   <${Sect} t="Notify Me"/><div class="box">
     ${NOTIFY.map(([k, label]) => html`<div class="cell ncell"><span>${label}</span>${ch(k) !== 'off' && extra[k] ? html`<span class="nx">${extra[k]}</span>` : ''}
-      <div class="seg ch">${CHANNELS.map(([v, l]) => html`<button class=${ch(k) === v ? 'on' : ''} disabled=${(v === 'email' || v === 'both') && !mail && ch(k) !== v} onClick=${() => setCh(k, v)}>${l}</button>`)}</div></div>`)}
+      <${SwitchN} opts=${CHANNELS.map(([v, l]) => [v, l, { disabled: (v === 'email' || v === 'both') && !mail && ch(k) !== v }])} value=${ch(k)} set=${v => setCh(k, v)}/></div>`)}
   </div>`;
 }
 // every notification the app sends; each one: Off, Push, E-mail or Both (same defaults as the server)
