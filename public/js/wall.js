@@ -87,10 +87,13 @@ function App() {
   if (!KEY || err) return html`<div class="w"><div class="w-empty">${I('shield', 44)}<div>${err || 'No display key.'}</div></div></div>`;
   if (w && !w.users.length) return html`<div class="w"><div class="w-empty">${I('people', 44)}<div>No wall project</div></div></div>`;
   if (!w || !d) return html`<div class="w"></div>`;
-  const now = Date.now(), all = d.chores || [];
-  const running = d.active && all.find(x => x.taskId === d.active.task_id);
+  const now = Date.now(), all = d.chores || [], todos = d.todos || [];
+  // anything can be put into focus: a planned chore, one of today, or a to-do (tap it, or ▶ to start it right away)
+  const any = id => all.find(x => x.taskId === id) || d.today.find(x => x.taskId === id) || todos.find(x => x.taskId === id);
+  const running = d.active && any(d.active.task_id);
   const planned = d.today.find(x => x.start && x.start <= now + 5 * 60000) || d.today[0] || all[0];
-  const cur = (pick && all.find(x => x.taskId === pick)) || running || planned;
+  const cur = (pick && any(pick)) || running || planned;
+  const isTodo = cur && todos.some(x => x.taskId === cur.taskId);
   const isRun = cur && d.active && d.active.task_id === cur.taskId;
   // places in the household's order, then anything else, then chores without a place
   const order = [...w.places, ...new Set(all.map(x => x.location).filter(l => l && !w.places.some(p => low(p) === low(l))))];
@@ -98,7 +101,8 @@ function App() {
   const none = all.filter(x => !x.location || !order.some(p => low(p) === low(x.location)));
   if (none.length) groups.push({ p: 'Other', items: none });
   const shownGroups = fp ? groups.filter(g => g.p === fp) : groups;
-  const label = !cur ? '' : isRun ? 'In progress' : pick ? 'Selected' : cur.start && cur.start <= now ? 'Now' : cur.start ? `Next · ${when(cur.start)}` : 'Open';
+  const label = !cur ? '' : isRun ? 'In progress' : pick ? (isTodo ? 'To-do' : 'Selected') : cur.start && cur.start <= now ? 'Now' : cur.start ? `Next · ${when(cur.start)}` : 'Open';
+  const startNow = async x => { choose(x); await act('start', x); };
   const Row = ({ x }) => html`<div class=${'w-row' + (x.late || x.overdue ? ' late' : '') + (cur && x.taskId === cur.taskId ? ' sel' : '') + (d.active?.task_id === x.taskId ? ' run' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(x); }}>
     <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
     <div class="tt"><b>${x.title}</b><span>${dur(x.duration)}${x.recur ? ' · repeats' : ''}</span></div>
@@ -117,7 +121,7 @@ function App() {
             <div class="acts">
               ${isRun ? html`<button onClick=${() => act('stop', cur)}>${I('pause', 26, { w: 2.4 })}Pause</button>` : html`<button class="go" onClick=${() => act('start', cur)}>${I('play', 26, { w: 2 })}Start</button>`}
               <button class="ok" onClick=${() => act('done', cur)}>${I('check', 26, { w: 2.6 })}Done</button>
-              <button onClick=${() => act('later', cur)}>${I('forward', 24)}Later</button>
+              ${!isTodo && html`<button onClick=${() => act('later', cur)}>${I('forward', 24)}Later</button>`}
             </div>
             ${w.users.length > 1 && show('forWhom') && html`<div class="w-for">${w.users.map(u => html`<button class=${(cur.assignee || uid) === u.id ? 'on' : ''} disabled=${(cur.assignee || uid) === u.id}
               onClick=${async () => { try { await call(`/api/wall/${uid}/assign`, { task: cur.taskId, user: u.id }); choose(null); await load(); } catch { setOff(true); } }}><${Av} u=${u}/>${u.name}</button>`)}</div>`}
@@ -133,10 +137,11 @@ function App() {
         ${show('done') && d.doneToday.length > 0 && html`<div class="w-done">${d.doneToday.slice(0, 10).map(x => html`<span>${I('check', 16, { w: 2.4 })}${x.title}</span>`)}</div>`}
       </div>
       <div class="w-col w-over">
-        ${show('todos') && (d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class="w-row" key=${x.taskId}>
+        ${show('todos') && (d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class=${'w-row' + (cur && x.taskId === cur.taskId ? ' sel' : '') + (d.active?.task_id === x.taskId ? ' run' : '')} key=${x.taskId} onClick=${e => { if (!e.target.closest('button')) choose(x); }}>
           <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
           <div class="tt"><b>${x.title}</b><span>${[x.due && new Date(x.due + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), x.points && `${x.points.done}/${x.points.all}`].filter(Boolean).join(' · ')}</span></div>
-          ${x.people?.length > 1 && html`<span class="w-avs">${x.people.map(id => w.users.find(u => u.id === id)).filter(Boolean).map(u => html`<${Av} u=${u}/>`)}</span>`}</div>`)}</div>`}
+          ${x.people?.length > 1 && html`<span class="w-avs">${x.people.map(id => w.users.find(u => u.id === id)).filter(Boolean).map(u => html`<${Av} u=${u}/>`)}</span>`}
+          ${d.active?.task_id !== x.taskId && html`<button class="w-go" aria-label="Start" onClick=${() => startNow(x)}>${I('play', 18, { w: 2 })}</button>`}</div>`)}</div>`}
         ${show('places') && show('placeFilter') && groups.length > 1 && html`<div class="w-fp">${[['', 'All'], ...groups.map(g => [g.p, g.p])].map(([v, l]) => html`<button class=${fp === v ? 'on' : ''} onClick=${() => setFp(v)}>${l}</button>`)}</div>`}
         ${!show('places') ? '' : shownGroups.length ? shownGroups.map(g => html`<div class="w-sec">${I('pin', 18)}${g.p}<em>${g.items.length}</em></div><div class="w-list">${g.items.map(x => html`<${Row} key=${x.taskId} x=${x}/>`)}</div>`)
           : !(d.todos || []).length && html`<div class="w-empty">${I('check', 56, { w: 2.2 })}<div>Nothing open</div></div>`}

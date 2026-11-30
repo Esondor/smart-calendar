@@ -102,3 +102,6 @@ img.avatar{object-fit:cover;border-radius:50%;display:inline-block}
 .w-dur{margin-bottom:6px}
 .w-dur .wheelw.watch .wi{font-size:19px;padding:10px 2px}
 .w-dur .wheelw.watch .wi[data-mid="1"]{font-size:23px}
+
+/* a to-do can be started right away: it then shows big under Now with its timer */
+.w-go{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--acc);box-shadow:none}

@@ -299,7 +299,7 @@ export default async function extRoutes(app) {
   app.post('/api/wall/:uid/assign', async req => {
     const { ids, task } = wallUser(req), tid = +req.body?.task, to = +req.body?.user, t = task(tid);
     if (!ids.includes(to) || !isMember(to, t.project_id)) throw httpErr(404, 'Not found');
-    run(`UPDATE tasks SET assignee_id = ?, assign_mode = 'fixed', updated_at = ? WHERE id = ?`, to, Date.now(), tid); A.touchProject(t.project_id); return { ok: true };
+    run(`UPDATE tasks SET assignee_id = ?, assign_mode = 'fixed', meta = json_remove(COALESCE(meta, '{}'), '$.people'), updated_at = ? WHERE id = ?`, to, Date.now(), tid); A.touchProject(t.project_id); return { ok: true };
   });
   app.post('/api/wall/:uid/later', async req => {
     const { uid, task } = wallUser(req), tid = +req.body?.task; task(tid);
