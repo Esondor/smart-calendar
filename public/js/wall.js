@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from '/vendor/hooks.mjs';
 import htm from '/vendor/htm.mjs';
 import { I } from './icons.js';
 import { applyBackground } from './backgrounds.js';
+import { DurDial } from './lib.js';   // the duration dial as in the app (also reloads the page after a redeploy)
 const html = htm.bind(h);
 
 const m = location.hash.match(/key=([\w-]+)/);
@@ -47,7 +48,7 @@ function AddSheet({ w, uid, done }) {
     <div class="w-sheet-h"><b>New</b><button class="w-x" aria-label="Close" onClick=${() => done(false)}>${I('x', 22)}</button></div>
     <input class="w-in" placeholder="What needs doing?" value=${f.title} onInput=${e => set({ title: e.target.value })} onKeyDown=${e => e.key === 'Enter' && save()}/>
     <div class="w-lab">Place</div><div class="w-seg">${w.places.map(p => html`<button class=${f.location === p ? 'on' : ''} onClick=${() => set({ location: p })}>${p}</button>`)}</div>
-    <div class="w-lab">Duration</div><div class="w-seg">${[5, 10, 15, 30, 60].map(m => html`<button class=${f.duration === m ? 'on' : ''} onClick=${() => set({ duration: m })}>${dur(m)}</button>`)}</div>
+    <div class="w-lab">Duration</div><div class="w-dur"><${DurDial} value=${f.duration} set=${m => set({ duration: m })}/></div>
     <div class="w-lab">When</div><div class="w-seg"><button class=${!f.plan ? 'on' : ''} onClick=${() => set({ plan: false })}>To-do</button><button class=${f.plan ? 'on' : ''} onClick=${() => set({ plan: true, people: f.people.slice(0, 1) })}>Plan</button></div>
     ${w.users.length > 1 && html`<div class="w-lab">For</div><div class="w-seg">${w.users.map(u => { const on = f.people.includes(u.id);
       // a to-do can be for several people (tap to add or remove); a planned chore for one

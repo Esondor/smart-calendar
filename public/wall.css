@@ -97,3 +97,8 @@ img.avatar{object-fit:cover;border-radius:50%;display:inline-block}
 .w-fp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
 .w-fp button{border:0;border-radius:999px;padding:10px 18px;font:inherit;font-size:17px;font-weight:600;background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);cursor:pointer}
 .w-fp button.on{background:#fff;color:#111}
+
+/* duration: the dial from the app, a bit larger for a wall */
+.w-dur{margin-bottom:6px}
+.w-dur .wheelw.watch .wi{font-size:19px;padding:10px 2px}
+.w-dur .wheelw.watch .wi[data-mid="1"]{font-size:23px}
