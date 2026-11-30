@@ -420,6 +420,8 @@ const MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN avatar TEXT;             -- profile picture: a small square image (data URL, cropped and scaled down in the browser)
   `,
+  // who a display shows is set only in Settings → Tablet: lists stored with a display (people added later were missing) are dropped
+  `UPDATE api_tokens SET users = '[]' WHERE kind = 'display'`
 ];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

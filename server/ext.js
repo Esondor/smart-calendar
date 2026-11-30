@@ -149,17 +149,8 @@ export default async function extRoutes(app) {
 
   app.post('/api/admin/displays', async req => {
     admin(req);
-    const users = (req.body?.users || []).map(Number).filter(id => get('SELECT 1 FROM users WHERE id = ?', id));
-    if (!users.length) throw httpErr(400, 'Choose at least one person');
-    const tok = newToken(req.user.id, 'display', req.body?.name || 'Wall display', users);
+    const tok = newToken(req.user.id, 'display', req.body?.name || 'Wall display', []);   // who it shows: Settings → Tablet
     audit(req, 'display.create', String(req.body?.name || '')); return { token: tok };
-  });
-  // who a display shows: a fixed list of people, or [] = the household (everyone sharing a project with its owner, also people added later)
-  app.put('/api/admin/displays/:id', async req => {
-    admin(req);
-    const users = (Array.isArray(req.body?.users) ? req.body.users : []).map(Number).filter(id => get('SELECT 1 FROM users WHERE id = ?', id));
-    run(`UPDATE api_tokens SET users = ? WHERE id = ? AND kind = 'display'`, JSON.stringify(users), +req.params.id);
-    audit(req, 'display.people', users.length ? users.join(',') : 'household'); return { ok: true };
   });
   app.delete('/api/admin/displays/:id', async req => { admin(req); run(`DELETE FROM api_tokens WHERE id = ? AND kind = 'display'`, +req.params.id); audit(req, 'display.delete'); return { ok: true }; });
 
@@ -265,10 +256,9 @@ export default async function extRoutes(app) {
 
   // ----- wall display (Bearer display token) -----
   const wallUser = (req) => {
-    const { t } = tokenFrom(req, 'display'), pids = wallProjects(t.user_id), fixed = J(t.users, []);
-    // the people: a display made for some only keeps them (in the tablet's order); else as set in Settings → Tablet
-    const order = tabletPeople(t.user_id, pids, { ...tabletOf(t.user_id), hide: [] }), shown = tabletPeople(t.user_id, pids);
-    const ids = fixed.length ? order.filter(id => fixed.includes(id)) : shown;
+    const { t } = tokenFrom(req, 'display'), pids = wallProjects(t.user_id);
+    // the people: as set in Settings → Tablet of the display's owner (everyone of its projects, also people added later)
+    const ids = tabletPeople(t.user_id, pids);
     const uid = +req.params.uid; if (req.params.uid && !ids.includes(uid)) throw httpErr(403, 'Not on this display');
     // a task of the wall's projects only
     const task = id => { const x = get('SELECT project_id FROM tasks WHERE id = ?', +id); if (!x || !pids.includes(x.project_id)) throw httpErr(404, 'Not found'); return x; };
