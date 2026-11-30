@@ -40,15 +40,19 @@ function Timer({ since, planned }) {
 
 // add a chore: title, place, duration, person
 function AddSheet({ w, uid, done }) {
-  const [f, setF] = useState({ title: '', location: (w.cfg?.defPlace && w.places.includes(w.cfg.defPlace) ? w.cfg.defPlace : w.places[0]) || '', duration: 15, assignee: uid }), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [f, setF] = useState({ title: '', location: (w.cfg?.defPlace && w.places.includes(w.cfg.defPlace) ? w.cfg.defPlace : w.places[0]) || '', duration: 15, people: [uid], plan: false }), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const set = x => setF({ ...f, ...x });
   const save = async () => { if (!f.title.trim()) return; setBusy(true); try { await call(`/api/wall/${uid}/tasks`, f); done(true); } catch (e) { setErr(e.message); setBusy(false); } };
   return html`<div class="w-sheetbg" onClick=${e => { if (e.target === e.currentTarget) done(false); }}><div class="w-sheet">
-    <div class="w-sheet-h"><b>New Chore</b><button class="w-x" aria-label="Close" onClick=${() => done(false)}>${I('x', 22)}</button></div>
+    <div class="w-sheet-h"><b>New</b><button class="w-x" aria-label="Close" onClick=${() => done(false)}>${I('x', 22)}</button></div>
     <input class="w-in" placeholder="What needs doing?" value=${f.title} onInput=${e => set({ title: e.target.value })} onKeyDown=${e => e.key === 'Enter' && save()}/>
     <div class="w-lab">Place</div><div class="w-seg">${w.places.map(p => html`<button class=${f.location === p ? 'on' : ''} onClick=${() => set({ location: p })}>${p}</button>`)}</div>
     <div class="w-lab">Duration</div><div class="w-seg">${[5, 10, 15, 30, 60].map(m => html`<button class=${f.duration === m ? 'on' : ''} onClick=${() => set({ duration: m })}>${dur(m)}</button>`)}</div>
-    ${w.users.length > 1 && html`<div class="w-lab">For</div><div class="w-seg">${w.users.map(u => html`<button class=${f.assignee === u.id ? 'on' : ''} onClick=${() => set({ assignee: u.id })}><${Av} u=${u}/>${u.name}</button>`)}</div>`}
+    <div class="w-lab">When</div><div class="w-seg"><button class=${!f.plan ? 'on' : ''} onClick=${() => set({ plan: false })}>To-do</button><button class=${f.plan ? 'on' : ''} onClick=${() => set({ plan: true, people: f.people.slice(0, 1) })}>Plan</button></div>
+    ${w.users.length > 1 && html`<div class="w-lab">For</div><div class="w-seg">${w.users.map(u => { const on = f.people.includes(u.id);
+      // a to-do can be for several people (tap to add or remove); a planned chore for one
+      const tap = () => set({ people: f.plan ? [u.id] : on ? (f.people.length > 1 ? f.people.filter(x => x !== u.id) : f.people) : [...f.people, u.id] });
+      return html`<button class=${on ? 'on' : ''} onClick=${tap}><${Av} u=${u}/>${u.name}</button>`; })}</div>`}
     ${err && html`<div class="w-err">${err}</div>`}
     <button class="w-add" disabled=${busy || !f.title.trim()} onClick=${save}>Add</button>
   </div></div>`;

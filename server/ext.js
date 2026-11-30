@@ -277,17 +277,22 @@ export default async function extRoutes(app) {
     A.startTimer(uid, tid, +(req.body?.period || 0)); return { ok: true };
   });
   app.post('/api/wall/:uid/stop', async req => { const { uid } = wallUser(req); A.pauseTimer(uid); return { ok: true }; });
-  // add a chore from the display: into the household project (the one with places), for the chosen person
+  // add from the display: into the household project (the one with places). A to-do (not scheduled, the default) can be for
+  // several people, on each one's list; a planned chore (plan: true) is for one person and gets a time
   app.post('/api/wall/:uid/tasks', async req => {
-    const { uid, ids, pids } = wallUser(req), b = req.body || {};
+    const { uid, ids, pids } = wallUser(req), b = req.body || {}, plan = b.plan === true;
     const title = String(b.title || '').trim().slice(0, 200); if (!title) throw httpErr(400, 'Title missing');
-    const who = ids.includes(+b.assignee) ? +b.assignee : uid;
-    const ps = pids.filter(pid => isMember(who, pid)).map(pid => get('SELECT * FROM projects WHERE id = ?', pid)).filter(Boolean);
+    let ppl = [...new Set((Array.isArray(b.people) ? b.people : [b.assignee]).map(Number))].filter(id => ids.includes(id));
+    if (!ppl.length) ppl = [uid]; if (plan) ppl = ppl.slice(0, 1);
+    const who = ppl[0], all1 = pid => ppl.every(id => isMember(id, pid));
+    const ps = (pids.some(all1) ? pids.filter(all1) : pids.filter(pid => isMember(who, pid))).map(pid => get('SELECT * FROM projects WHERE id = ?', pid)).filter(Boolean);
     const p = ps.find(p => projectPlaces(p)) || ps[0];
     if (!p) throw httpErr(400, 'No wall project');
     const now = Date.now(), dur = Math.max(5, Math.min(480, +b.duration || 15));
-    const id = Number(run(`INSERT INTO tasks(project_id, title, duration, location, assignee_id, created_by, created_at, updated_at, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.id, title, dur, String(b.location || '').slice(0, 60) || null, who, uid, now, now, (get('SELECT MAX(sort) AS m FROM tasks WHERE project_id = ?', p.id).m || 0) + 1).lastInsertRowid);
+    ppl = ppl.filter(id => isMember(id, p.id)); if (!ppl.length) ppl = [who];
+    const id = Number(run(`INSERT INTO tasks(project_id, title, duration, location, assignee_id, created_by, created_at, updated_at, sort, auto, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.id, title, dur, String(b.location || '').slice(0, 60) || null, ppl[0], uid, now, now, (get('SELECT MAX(sort) AS m FROM tasks WHERE project_id = ?', p.id).m || 0) + 1,
+      plan ? 1 : 0, JSON.stringify(ppl.length > 1 ? { people: ppl } : {})).lastInsertRowid);
     A.touchProject(p.id); return { ok: true, id };
   });
   // hand a chore to someone else on this display
