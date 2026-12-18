@@ -47,7 +47,7 @@ function dayData(uid, { only = null } = {}) {
   const inWall = pid => !only || only.includes(pid);
   const item = (u, b) => ({ key: u.key, taskId: u.t.id, period: u.period ?? 0, title: u.t.title, project: u.t.p_name, color: u.t.p_color, location: u.t.location || null,
     duration: u.t.duration, assignee: u.t.assignee_id, rotate: u.t.assign_mode === 'rotate', start: b?.s ?? null, end: b?.e ?? null, overdue: !!u.overdue || !!(p.info[u.key]?.late), recur: !!u.t.recur, followup: !!u.t.source_task,
-    points: (u.t.points || []).map(x => ({ t: x.t, done: !!x.done })) });
+    checklist: (u.t.points || []).map(x => ({ t: x.t, done: !!x.done })) });   // the sub-tasks (the wall ticks them off)
   const today = [], seen = new Set();
   for (const b of p.blocks) {
     if (b.s >= end) break;
@@ -74,7 +74,8 @@ function dayData(uid, { only = null } = {}) {
   // to-dos (No Time): never planned, a plain list; due dates first
   const todos = Object.values(p.units).filter(u => !u.t.auto && isHome(u) && u.period == null)
     .sort((a, b) => (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999') || a.t.priority - b.t.priority || a.t.created_at - b.t.created_at)
-    .map(u => ({ ...item(u, null), due: u.t.deadline || null, people: Array.isArray(u.t.meta?.people) && u.t.meta.people.length ? u.t.meta.people : [u.t.assignee_id || u.t.created_by] }));
+    .map(u => ({ ...item(u, null), due: u.t.deadline || null, people: Array.isArray(u.t.meta?.people) && u.t.meta.people.length ? u.t.meta.people : [u.t.assignee_id || u.t.created_by],
+      points: (u.t.points || []).length ? { done: u.t.points.filter(x => x.done).length, all: u.t.points.length } : null }));   // Home Assistant shows "2/5"
   const act = get('SELECT a.task_id, a.period, a.since, t.project_id FROM active a JOIN tasks t ON t.id = a.task_id WHERE a.user_id = ?', uid);
   return { now, today, also, waiting, doneToday, chores, todos, active: act && inWall(act.project_id) ? { task_id: act.task_id, period: act.period, since: act.since } : null };
 }

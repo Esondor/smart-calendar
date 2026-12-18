@@ -197,15 +197,20 @@ export function calendarEvents(uid, from, to, settings = settingsOf(uid)) {
     }
     return { ...r, timed, blocks: block, custom, before, after, travel, recurring: r.series != null && r.series !== r.ext_id, forced: r.b_block };
   });
-  // the way home: after the last appointment of the day at a place you go to (none later at that place or another)
-  // and no way there again for a later appointment at the place you are already at that day
+  // the way there before and the way home after each appointment at a place you go to; not again between two in a row at
+  // the same place that day (you stay). Two close ones at different places: the way between takes the gap (below)
   const lastAt = new Map(), key = l => String(l || '').trim().toLowerCase();
-  for (const e of evs.filter(e => e.blocks && e.timed && physical(e.place)).sort((a, b) => a.start - b.start)) {
+  const phys = evs.filter(e => e.blocks && e.timed && physical(e.place)).sort((a, b) => a.start - b.start);
+  for (const e of phys) {
     const d = isoDate(e.start), l = lastAt.get(d);
     if (l && key(l.place) === key(e.place) && e.travel && !e.custom) { e.travel = { ...e.travel, there: false }; e.before = 0; }
     if (!l || e.end > l.end) lastAt.set(d, e);
   }
-  for (const e of lastAt.values()) if (e.travel && !e.custom) { e.travel.home = true; e.after = e.travel.before; }
+  phys.forEach((e, i) => {
+    if (!e.travel || e.custom) return;
+    const nx = phys.slice(i + 1).find(o => o.start >= e.start && isoDate(o.start) === isoDate(e.start));
+    if (!nx || key(nx.place) !== key(e.place)) { e.travel.home = true; e.after = e.travel.before; }
+  });
   for (const e of evs) if (e.travel && !e.travel.there && !e.travel.home) e.travel = null;
   if (def) {
     const hard = evs.filter(e => e.blocks && e.timed);

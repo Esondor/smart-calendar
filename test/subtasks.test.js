@@ -25,7 +25,8 @@ const pts = id => J(get('SELECT points FROM tasks WHERE id = ?', id).points, [])
 test('ticked one by one on the tablet; the last one completes the task', async () => {
   const id = task('Bad putzen', ['Waschbecken', 'Spiegel']);
   const w = await app.inject({ method: 'GET', url: '/api/wall/' + a, headers: { authorization: 'Bearer ' + disp } }).then(r => r.json());
-  assert.deepEqual(w.todos.find(x => x.taskId === id).points.map(p => p.t), ['Waschbecken', 'Spiegel'], 'the tablet gets the whole list');
+  assert.deepEqual(w.todos.find(x => x.taskId === id).checklist.map(p => p.t), ['Waschbecken', 'Spiegel'], 'the tablet gets the whole list');
+  assert.deepEqual(w.todos.find(x => x.taskId === id).points, { done: 0, all: 2 }, 'Home Assistant keeps its count');
   let r = await post(`/api/wall/${a}/point`, { task: id, i: 0, t: 'Waschbecken', done: true });
   assert.equal(r.statusCode, 200); assert.equal(r.json().completed, undefined);
   assert.deepEqual(pts(id).map(p => p.done), [true, false]);

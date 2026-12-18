@@ -497,3 +497,16 @@ test('Hide for Me: one of a series, or the whole series; hidden ones leave the f
   assert.deepEqual(bl(), [false, false]);
   await mirrorCalendar(src); assert.equal(n(), 0);
 });
+
+test('Undo of a deleted event: back as it was when Google still has it, else created again', async () => {
+  const work = get(`SELECT * FROM calendars WHERE ext_id = 'work@x'`), t = Math.ceil((Date.now() + 3 * 864e5) / 3600e3) * 3600e3;
+  const id = await google.createEvent(uid, work.id, { title: 'Arzt', start: t, end: t + 3600e3 });
+  const ev = get('SELECT * FROM events WHERE calendar_id = ? AND ext_id = ?', work.id, id);
+  store.get(id).status = 'cancelled';                       // deleted, still kept by Google
+  await google.restoreEvent(uid, work.id, id, { title: 'Arzt', start: t, end: t + 3600e3 });
+  assert.equal(store.get(id).status, 'confirmed', 'the same event back');
+  await google.deleteEvent(uid, ev);                        // gone for good (the fake forgets it)
+  await google.restoreEvent(uid, work.id, id, { title: 'Arzt', start: t, end: t + 3600e3 });
+  assert.equal([...store.values()].filter(e => e.summary === 'Arzt').length, 1, 'created again');
+  await assert.rejects(() => google.restoreEvent(uid, work.id, 'nope', null), /no longer be undone/);
+});

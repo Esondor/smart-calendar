@@ -472,7 +472,7 @@ export async function deleteEvent(uid, ev, scope = 'one') {
 export async function restoreEvent(uid, calId, extId, fallback) {
   const { cal, acc } = writableCal(uid, calId);
   try { const g = await api(acc, 'PATCH', evPath(cal, extId), { status: 'confirmed' }, { sendUpdates: 'none' }); await refresh(acc, cal, evTime(g.start), evTime(g.end || g.start, true)); return true; }
-  catch (e) { if (e.status !== 404 && e.status !== 410 && e.status !== 403) throw e; }
+  catch (e) { if (!(e.status >= 400 && e.status < 500)) throw e; }   // gone for good, or Google will not: created again
   if (!fallback?.start || !fallback?.end) throw Object.assign(new Error('Can no longer be undone'), { statusCode: 404 });
   await createEvent(uid, calId, fallback); return true;
 }

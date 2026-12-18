@@ -108,7 +108,7 @@ function App() {
   };
   const act = async (what, item) => { try { await call(`/api/wall/${uid}/${what}`, { task: item.taskId ?? item.id, period: item.period || 0 }); if (what === 'done' || what === 'later') choose(null); const nd = await load(); if (what === 'done') celebrate(nd); } catch { setOff(true); } };
   // a sub-task ticked off: at once on the screen (a small pop and buzz), then on the server; the last one completes the chore
-  const ptsOf = x => local[x.taskId] || x.points || [];
+  const ptsOf = x => local[x.taskId] || x.checklist || [];
   const tickPoint = async (x, i) => {
     const p0 = ptsOf(x), next = p0.map((q, j) => j === i ? { ...q, done: !q.done } : q);
     setLocal(l => ({ ...l, [x.taskId]: next }));

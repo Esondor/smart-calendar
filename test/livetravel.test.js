@@ -70,3 +70,18 @@ test('Google not answering: nothing breaks, asked again next round', async () =>
   globalThis.fetch = f;
   assert.equal(await refreshLive(uid, { now: now0 }), 1);
 });
+test('the way home after each appointment, unless the next one that day is at the same place; close ones share the gap', () => {
+  const d0 = (() => { const d = new Date(now0 + 3 * 864e5); d.setHours(0, 0, 0, 0); return +d; })(), at = h => d0 + h * H;
+  run(`INSERT INTO events(calendar_id, ext_id, start, end, title, location) VALUES (?, 'a1', ?, ?, 'A', 'Hauptstr. 5, 12345 Musterstadt'), (?, 'b1', ?, ?, 'B', 'Am Markt 1, 12345 Musterstadt')`,
+    cal, at(10), at(11), cal, at(16), at(17));
+  const day = () => calendarEvents(uid, d0, d0 + 864e5);
+  let A = day().find(e => e.ext_id === 'a1'), B = day().find(e => e.ext_id === 'b1');
+  assert.equal(A.before, 40); assert.equal(A.after, 40, 'home after A by car'); assert.ok(A.travel.home);
+  assert.equal(B.before, 10); assert.equal(B.after, 10, 'home after B by bike');
+  run(`UPDATE events SET start = ?, end = ? WHERE ext_id = 'b1'`, at(11.5), at(12.5));
+  A = day().find(e => e.ext_id === 'a1'); B = day().find(e => e.ext_id === 'b1');
+  assert.equal(A.after, 0, 'no time to go home in between'); assert.ok(B.before <= 30, 'the way to B takes the gap');
+  run(`UPDATE events SET location = 'Hauptstr. 5, 12345 Musterstadt' WHERE ext_id = 'b1'`);
+  A = day().find(e => e.ext_id === 'a1'); B = day().find(e => e.ext_id === 'b1');
+  assert.equal(B.before, 0, 'staying: no way there again'); assert.equal(B.after, 40, 'home after the last one there');
+});
