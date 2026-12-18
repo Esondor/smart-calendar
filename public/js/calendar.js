@@ -487,7 +487,7 @@ export default function CalendarView() {
           const ev = x.ev, part = (s0, e0) => ({ ...style, top: top(s0) + 'px', height: Math.max(4, (e0 - s0) / 3600e3 * hh - (e0 === x.e ? 2 : 0)) + 'px' });
           const bc = { '--bc': x.color || 'var(--faint)' }, open = () => eventSheet(ev);
           return html`
-            ${x.s < x.s0 && html`<div class="ev buf b" style=${{ ...part(x.s, x.s0), ...bc }} onClick=${open} title=${ev.travel?.there ? `${dh(ev.travel.min)} by ${ev.travel.mode}` : dh(ev.before) + ' before'}>${(x.s0 - x.s) / 3600e3 * hh > 14 ? html`${ev.travel?.there ? html`<span class="way">${I(ev.travel.mode, 11)}</span>` : ''}${dh(ev.before)}` : ''}</div>`}
+            ${x.s < x.s0 && html`<div class="ev buf b" style=${{ ...part(x.s, x.s0), ...bc }} onClick=${open} title=${ev.travel?.there ? `${dh(ev.travel.min)} by ${ev.travel.mode}${ev.travel.live ? ` · traffic ${hm(ev.travel.live)}` : ''}` : dh(ev.before) + ' before'}>${(x.s0 - x.s) / 3600e3 * hh > 14 ? html`${ev.travel?.there ? html`<span class="way">${I(ev.travel.mode, 11)}</span>` : ''}${dh(ev.before)}` : ''}</div>`}
             ${(() => { const it = { kind: 'event', ev, s: ev.start, e: ev.end, b: { key: 'e' + ev.id, s: ev.start } };
               return html`<div class=${'ev busy' + (x.free ? ' free' : '') + (ev.before || ev.after ? ' hasb' : '') + (sel === selKey(it) ? ' sel' : '')} style=${{ ...part(x.s0, x.e0), ...bc, ...(x.color && !x.free ? { borderLeft: `3px solid ${x.color}` } : {}) }} title=${`${x.t}\n${x.cal}`}
                 data-k=${reg(it)} onPointerDown=${e => onDown(e, it)}>

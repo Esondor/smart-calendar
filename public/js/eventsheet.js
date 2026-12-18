@@ -105,10 +105,11 @@ export async function openEventSheet(ev) {
   const e0 = { title: ev.title, all_day: !timed, day: isoDate(ev.start), s: hm(ev.start), ed: isoDate(timed ? ev.end : ev.end - 1), e: hm(ev.end), cal: ev.calendar_id, scope: 'one',
     location: ev.location || '', hours: ev.win ? '*' : ev.hours || '', win: ev.win || { days: [1, 2, 3, 4, 5], s: hm(ev.start), e: hm(ev.end) }, rank: ev.rankSet || null };
   // closed without Save or Discard (×, outside, pulled down, back): changes are saved anyway
-  const f0 = { before: ev.before, after: ev.after, block: ev.blocks, ...e0 }, cur = { f: f0 };
+  const f0 = { before: ev.before, after: ev.after, block: ev.blocks, tmode: ev.travel?.set ? ev.travel.mode : null, ...e0 }, cur = { f: f0 };
   let r = await openModal(close => { const B = () => { const [f, setF] = useState(f0); cur.f = f;
-    const pick = k => html`<select value=${f[k]} disabled=${!f.block} onChange=${e => setF({ ...f, [k]: +e.target.value })}>${[...new Set([...OPT, f[k]])].sort((a, b) => a - b).map(m => html`<option value=${m}>${m ? dh(m) : 'None'}</option>`)}</select>`;
-    const travelTo = m => { const r = Math.ceil(m / 5) * 5; setF({ ...f, block: true, before: r, after: r }); };
+    const pick = k => html`<select value=${f[k]} disabled=${!f.block} onChange=${e => setF({ ...f, [k]: +e.target.value, tmode: null })}>${[...new Set([...OPT, f[k]])].sort((a, b) => a - b).map(m => html`<option value=${m}>${m ? dh(m) : 'None'}</option>`)}</select>`;
+    // Car / Bike: the way there and back; by car it is kept up to date with the traffic
+    const travelTo = (m, k) => { const r = Math.ceil(m / 5) * 5; setF({ ...f, block: true, before: r, after: r, tmode: r ? k : null }); };
     return html`<div class="modal sm">${ev.editable ? html`<${EventFields} f=${f} set=${x => setF({ ...f, ...x })} cals=${cals} recurring=${ev.recurring} onTravel=${timed ? travelTo : null} travel=${f.before}/><div class="hint" style="margin:6px 0 10px">${ev.cal}${ev.recurring ? ' · Repeats' : ''}${(ev.alsoIn || []).length ? ' · also ' + ev.alsoIn.map(c => c.name).join(', ') : ''}</div>`
       : html`<h3>${ev.title} <${AlsoDots} ev=${ev}/></h3><div class="hint" style="margin:-4px 0 8px">${DN[new Date(ev.start).getDay()]} ${SH(ev.start)}${timed ? `, ${hm(ev.start)}–${hm(ev.end)}` : ''} · ${ev.cal}${ev.recurring ? ' · Repeats' : ''}</div>`}
       ${(ev.join || ev.pin || (ev.location && !ev.editable)) && html`<div class="box" style="margin-bottom:12px">
@@ -180,9 +181,9 @@ export async function openEventSheet(ev) {
       if (Object.keys(ch).length) { const x = await patch('/api/events/' + ev.id, { ...ch, scope: r.scope }); if (x?.id) id = x.id;
         if (ch.start != null && r.scope !== 'all' && !ch.calendar_id) undoToast('Moved', () => eventBack(ev), ['plan']); }
     }
-    const changed = r.before !== ev.before || r.after !== ev.after;
+    const changed = r.before !== ev.before || r.after !== ev.after || r.tmode !== f0.tmode;
     const body = { block: r.block === ev.blocks && ev.forced == null ? null : r.block,
-      before: changed ? r.before : ev.custom ? ev.before : null, after: changed ? r.after : ev.custom ? ev.after : null };
+      before: changed ? r.before : ev.custom ? ev.before : null, after: changed ? r.after : ev.custom ? ev.after : null, mode: r.tmode || null };
     await api(`/api/events/${id}/buffer`, { method: 'PUT', body });
     await load(['plan']);
   } catch (e) { toast(e.message); }

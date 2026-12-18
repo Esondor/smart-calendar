@@ -23,7 +23,7 @@ import { findSlot, rulesOf, ruleOf } from './reschedule.js';
 import { eventToTask, createFlexible } from './flex.js';
 import { projectOrder, saveOrder } from './order.js';
 import * as maps from './maps.js';
-import { homeChanged, refreshTravel, resolvePin } from './travel.js';
+import { homeChanged, refreshTravel, resolvePin, refreshLive } from './travel.js';
 import { restoreBackup } from './restore.js';
 import { periodOf, isoDate, dayStart, addDays } from './time.js';
 
@@ -484,10 +484,11 @@ export default async function apiRoutes(app) {
     const e = get('SELECT e.*, c.user_id FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE e.id = ?', +req.params.id);
     if (!e || e.user_id !== req.user.id) throw httpErr(404, 'Event not found');
     const b = req.body || {}, m = v => v == null ? null : Math.max(0, Math.min(480, int(v, 0))), series = e.series || e.ext_id;
-    const before = m(b.before), after = m(b.after), block = b.block == null ? null : b.block ? 1 : 0;
+    const before = m(b.before), after = m(b.after), block = b.block == null ? null : b.block ? 1 : 0, mode = ['car', 'bike'].includes(b.mode) && (before || after) ? b.mode : null;
     if (before == null && after == null && block == null) run('DELETE FROM event_buffers WHERE user_id = ? AND calendar_id = ? AND series = ?', req.user.id, e.calendar_id, series);
-    else run(`INSERT INTO event_buffers(user_id, calendar_id, series, before, after, block) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, calendar_id, series) DO UPDATE SET before = excluded.before, after = excluded.after, block = excluded.block`, req.user.id, e.calendar_id, series, before ?? 0, after ?? 0, block);
+    else run(`INSERT INTO event_buffers(user_id, calendar_id, series, before, after, block, mode) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, calendar_id, series) DO UPDATE SET before = excluded.before, after = excluded.after, block = excluded.block, mode = excluded.mode`, req.user.id, e.calendar_id, series, before ?? 0, after ?? 0, block, mode);
+    if (mode === 'car') refreshLive(req.user.id).catch(() => {});   // the traffic for it right away
     markDirty(req.user.id, true); return { ok: true };
   });
   app.post('/api/tasks/reorder', async req => {   // [{id, sort, col?, grp?}]
@@ -514,7 +515,7 @@ export default async function apiRoutes(app) {
     for (const e of raw) if (e.dup) { const k = e.dup + '@' + e.start; if (!also.has(k)) also.set(k, []); also.get(k).push({ id: e.calendar_id, name: e.cal, color: e.color }); }
     const evs = raw.map(e => { const r = rules.get(`${e.calendar_id}:${e.series || e.ext_id}`) || {}; return { id: e.id, location: e.location || null, join: joinLink(e),
       hours: r.hours || null, win: r.win || null, rankSet: r.rank || null, rank: rankOf(e), start: e.start, end: e.end, all_day: e.all_day, title: e.title, free: e.free, cal: e.cal, color: e.color,
-      blocks: e.blocks, before: e.before, after: e.after, travel: e.travel ? { mode: e.travel.mode, min: e.travel.min, there: e.travel.there, home: e.travel.home } : null, pin: e.pin || null, custom: e.custom, forced: e.forced, recurring: e.recurring, editable: !!e.editable, calendar_id: e.calendar_id, ext_id: e.ext_id, hidden: hidden.has(e.id),
+      blocks: e.blocks, before: e.before, after: e.after, travel: e.travel ? { mode: e.travel.mode, min: e.travel.min, there: e.travel.there, home: e.travel.home, set: !!e.travel.set, live: e.travel.live || null } : null, pin: e.pin || null, custom: e.custom, forced: e.forced, recurring: e.recurring, editable: !!e.editable, calendar_id: e.calendar_id, ext_id: e.ext_id, hidden: hidden.has(e.id),
       alsoIn: e.dup ? (also.get(e.dup + '@' + e.start) || []).filter(c => c.id !== e.calendar_id) : [], done: !!e.t_done, mine: wordsPass(e, e.title),
       track: e.t_since || e.t_spent ? { since: e.t_since || null, spent: e.t_spent || 0 } : null }; });
     const moved = all('SELECT DISTINCT task_id, period, kind FROM overrides WHERE user_id = ? AND end > ?', uid, now);

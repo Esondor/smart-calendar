@@ -46,6 +46,15 @@ export async function locate(text) {
 }
 // a pin ("lat,lng") goes as coordinates, anything else as an address
 const way = to => { const m = String(to).match(/^(-?\d+\.\d+),(-?\d+\.\d+)$/); return m ? { location: { latLng: { latitude: +m[1], longitude: +m[2] } } } : { address: String(to).slice(0, 300) }; };
+// minutes by car from home to a place when leaving at a given time, with the traffic Google expects then (live close to
+// it); never cached. The time must lie ahead, so a departure now or past is asked as "in a minute"
+export async function liveDrive(uid, to, departAt) {
+  const home = settingsOf(uid).plan.home;
+  if (!home?.address || !to) return null;
+  const j = await call(ROUTES, { method: 'POST', fields: 'routes.duration', body: { origin: home.lat != null ? { location: { latLng: { latitude: home.lat, longitude: home.lng } } } : { address: home.address },
+    destination: way(to), travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE', departureTime: new Date(Math.max(departAt, Date.now() + 60000)).toISOString() } });
+  const r = j.routes?.[0]; return r ? Math.max(1, Math.round(parseInt(r.duration) / 60)) : null;
+}
 // minutes from home by car and by bike (cached for a day)
 const cache = new Map();
 export async function travel(uid, to) {

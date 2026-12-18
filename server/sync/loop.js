@@ -21,7 +21,7 @@ import { archiveTick } from '../actions.js';
 import { onTaskDone, onTaskStart, settleAllPaused } from '../actions.js';
 import { membersOf, settingsOf } from '../models.js';
 import { syslog } from '../logs.js';
-import { travelTick } from '../travel.js';
+import { travelTick, liveTick } from '../travel.js';
 import { mirrorCalendar, removeDuplicates } from './mirror.js';
 
 const lastRun = new Map();       // `${kind}:${id}` -> ms
@@ -132,6 +132,7 @@ async function tick() {
     if (due('clash', 55)) await clashTick().catch(e => console.warn('clash', e.message));
     if (due('archive', 3600)) { try { archiveTick(); } catch (e) { console.warn('archive', e.message); } }   // done tasks into the archive (project setting)
     if (due('travel', 600)) travelTick().catch(e => console.warn('travel', e.message));   // new places of the next two weeks: their way from home
+    if (due('live', 60)) liveTick().catch(e => console.warn('live travel', e.message));   // each appointment's way by car with the traffic, more often as you leave
   } finally { ticking = false; }
 }
 

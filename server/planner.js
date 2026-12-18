@@ -162,7 +162,7 @@ export const hiddenByMe = uid => new Set(all('SELECT calendar_id, series, ext_id
 export function calendarEvents(uid, from, to, settings = settingsOf(uid)) {
   const def = Math.max(0, +(settings.plan?.eventBuffer ?? 15) || 0), bikeMax = settings.plan?.bikeMax ?? 25;
   const rows = all(`SELECT e.id, e.calendar_id, e.ext_id, e.series, e.start, e.end, e.all_day, e.title, e.free, e.descr, e.location, e.link, e.dup, c.name AS cal, c.color, c.use_busy, c.include_words, c.exclude_words, c.only_mine,
-      b.before AS b_before, b.after AS b_after, b.block AS b_block, (c.writable = 1 AND a.kind = 'google') AS editable, t.ended AS t_ended, t.began AS t_began, t.done_at AS t_done, t.since AS t_since, t.spent AS t_spent
+      b.before AS b_before, b.after AS b_after, b.block AS b_block, b.mode AS b_mode, (c.writable = 1 AND a.kind = 'google') AS editable, t.ended AS t_ended, t.began AS t_began, t.done_at AS t_done, t.since AS t_since, t.spent AS t_spent
     FROM events e JOIN calendars c ON c.id = e.calendar_id JOIN accounts a ON a.id = c.account_id
     LEFT JOIN event_buffers b ON b.user_id = c.user_id AND b.calendar_id = e.calendar_id AND b.series = COALESCE(e.series, e.ext_id)
     LEFT JOIN event_track t ON t.user_id = c.user_id AND t.calendar_id = e.calendar_id AND t.ext_id = e.ext_id
@@ -178,23 +178,34 @@ export function calendarEvents(uid, from, to, settings = settingsOf(uid)) {
   // where you go for each event (place rules) and the way there from home
   const rules = settings.plan?.places || [], tt = new Map(all('SELECT place, car, bike FROM travel_times WHERE user_id = ?', uid).map(t => [t.place, t]));
   for (const r of rows) { const rule = ruleOf(r, rules); r.pin = rule?.lat != null ? { label: rule.place, url: pinUrl(rule) } : null; r.place = placeOf(r, rules); const t = tt.get(placeKey(r.place)); r.tv_car = t?.car ?? null; r.tv_bike = t?.bike ?? null; }
+  // the way there by car with the traffic expected when you leave, measured for each appointment (travel.js refreshLive)
+  const live = new Map(all('SELECT calendar_id, ext_id, min, at FROM event_travel WHERE user_id = ?', uid).map(x => [x.calendar_id + ':' + x.ext_id, x]));
+  const up5 = m => Math.ceil(m / 5) * 5;
   const evs = rows.map(r => {
-    const custom = r.b_before != null || r.b_after != null, timed = !r.all_day && r.end - r.start < 864e5;
+    const custom = r.b_before != null || r.b_after != null, timed = !r.all_day && r.end - r.start < 864e5, lv = live.get(r.calendar_id + ':' + r.ext_id);
     const block = r.hid ? false : r.b_block != null ? !!r.b_block : (custom && (r.b_before || r.b_after)) ? true : blocksByRule(r, settings.plan);
     const way = !custom && block && timed && physical(r.place) && (r.tv_car != null || r.tv_bike != null) ? travelMode({ car: r.tv_car, bike: r.tv_bike }, bikeMax) : null;
     // travel: the way there before it (there) and, for the day's last place, home after it (home); minutes rounded up to 5
-    const travel = way && way.min >= 3 ? { ...way, before: Math.max(Math.ceil(way.min / 5) * 5, def), there: true, home: false } : null;   // never shorter than the usual buffer
-    return { ...r, timed, blocks: block, custom, before: custom ? r.b_before || 0 : travel ? travel.before : 0, after: custom ? r.b_after || 0 : 0, travel, recurring: r.series != null && r.series !== r.ext_id, forced: r.b_block };
+    if (way?.mode === 'car' && lv) Object.assign(way, { min: lv.min, live: lv.at });   // by car: with the traffic, as last measured
+    let travel = way && way.min >= 3 ? { ...way, before: Math.max(up5(way.min), def), there: true, home: false } : null;   // never shorter than the usual buffer
+    let before = custom ? r.b_before || 0 : travel ? travel.before : 0, after = custom ? r.b_after || 0 : 0;
+    // travel time picked with Car / Bike in the sheet: before and after it, by car kept up to date with the traffic too
+    if (custom && r.b_mode && block && timed && (r.b_before || r.b_after)) {
+      const m = r.b_mode === 'car' && lv ? lv.min : Math.max(r.b_before, r.b_after);
+      travel = { mode: r.b_mode, min: m, before: up5(m), there: !!r.b_before, home: !!r.b_after, set: true, ...(r.b_mode === 'car' && lv ? { live: lv.at } : {}) };
+      if (r.b_before) before = up5(m); if (r.b_after) after = up5(m);
+    }
+    return { ...r, timed, blocks: block, custom, before, after, travel, recurring: r.series != null && r.series !== r.ext_id, forced: r.b_block };
   });
   // the way home: after the last appointment of the day at a place you go to (none later at that place or another)
   // and no way there again for a later appointment at the place you are already at that day
   const lastAt = new Map(), key = l => String(l || '').trim().toLowerCase();
   for (const e of evs.filter(e => e.blocks && e.timed && physical(e.place)).sort((a, b) => a.start - b.start)) {
     const d = isoDate(e.start), l = lastAt.get(d);
-    if (l && key(l.place) === key(e.place) && e.travel) { e.travel = { ...e.travel, there: false }; e.before = 0; }
+    if (l && key(l.place) === key(e.place) && e.travel && !e.custom) { e.travel = { ...e.travel, there: false }; e.before = 0; }
     if (!l || e.end > l.end) lastAt.set(d, e);
   }
-  for (const e of lastAt.values()) if (e.travel) { e.travel.home = true; e.after = e.travel.before; }
+  for (const e of lastAt.values()) if (e.travel && !e.custom) { e.travel.home = true; e.after = e.travel.before; }
   for (const e of evs) if (e.travel && !e.travel.there && !e.travel.home) e.travel = null;
   if (def) {
     const hard = evs.filter(e => e.blocks && e.timed);

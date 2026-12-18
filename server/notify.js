@@ -69,6 +69,15 @@ export async function notifyTick(now = Date.now()) {
           await notify(u.id, 'event', { title: `${hm(minOfDay(e.start))} · ${e.title}`, body: [`${hm(minOfDay(e.start))}–${hm(minOfDay(e.end))}`, e.location, e.cal].filter(Boolean).join(' · '), tag: 'event-' + e.id, url: '/#/now',
             event: e.id, actions: [...(join ? [{ action: 'join', title: 'Join' }] : []), { action: 'track', title: 'Start' }], ...(join ? { join, mailExtra: 'Join: ' + join } : {}) }); }
     }
+    // time to leave: 5 minutes before the way there starts (by car with the traffic as last measured)
+    if (on('event')) {
+      const way = calendarEvents(u.id, now, now + 6 * 3600e3, s), hid = (await import('./conflicts.js')).hiddenEvents(u.id, way, s);
+      for (const e of way.filter(e => e.blocks && e.timed && !hid.has(e.id) && e.travel?.there && e.before > 0)) {
+        const leave = e.start - e.before * 60000;
+        if (leave - now <= 5 * 60000 && leave - now > -2 * 60000 && once(`leave:${u.id}:${e.calendar_id}:${e.ext_id}:${e.start}`))
+          await notify(u.id, 'event', { title: `Leave at ${hm(minOfDay(leave))} · ${e.title}`, body: [`${e.travel.min} min by ${e.travel.mode}`, `${hm(minOfDay(e.start))}`, e.location].filter(Boolean).join(' · '), tag: 'leave-' + e.id, url: '/#/now' });
+      }
+    }
     // the task you are working on reaches its planned end: Done, 30 more minutes or Pause, right from the notification
     if (on('start') && act) {
       const a = get('SELECT * FROM active WHERE user_id = ?', u.id), key = a && (a.period ? `${a.task_id}@${a.period}` : String(a.task_id));

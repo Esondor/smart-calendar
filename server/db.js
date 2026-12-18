@@ -432,6 +432,17 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, calendar_id, ext_id, series)
   );
   `,
+  `
+  ALTER TABLE event_buffers ADD COLUMN mode TEXT;      -- travel time picked with Car / Bike in the sheet: kept up to date like the automatic one
+  CREATE TABLE event_travel (                          -- the way there by car for one appointment, with the traffic expected when you leave (Google Maps)
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+    ext_id TEXT NOT NULL,
+    start INTEGER NOT NULL,                             -- the appointment's start it was measured for
+    min INTEGER NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, calendar_id, ext_id)
+  );
+  `,
 ];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

@@ -111,7 +111,7 @@ function agenda(uid, { days = 2, from: f, to: t } = {}) {
     if (!month && (t?.done_at || (e.end <= now && (allDay || !e.blocks)) || (e.end <= now && !t && e.end < now - 12 * 3600e3))) continue;
     events.push({ id: e.id, calendarId: e.calendar_id, title: e.title, start: e.start, end: e.end, allDay, blocks: !!e.blocks, editable: !!e.editable, cal: e.cal, color: e.color || null, location: e.location || null, join: joinLink(e),
       alsoIn: e.dup ? (copies.get(e.dup + '@' + e.start) || []).filter(c => c.id !== e.calendar_id).map(({ name, color }) => ({ name, color })) : [],
-      notes: (e.descr || '').trim().slice(0, 600) || null, since: t?.since ?? null, spent: t ? Math.round(t.spent) : 0, done: !!t?.done_at, travel: e.travel ? { mode: e.travel.mode, min: e.travel.min, before: e.travel.there ? e.before : 0, after: e.travel.home ? e.after : 0 } : null, pin: e.pin || null });
+      notes: (e.descr || '').trim().slice(0, 600) || null, since: t?.since ?? null, spent: t ? Math.round(t.spent) : 0, done: !!t?.done_at, travel: e.travel ? { mode: e.travel.mode, min: e.travel.min, live: e.travel.live || null, before: e.travel.there ? e.before : 0, after: e.travel.home ? e.after : 0 } : null, pin: e.pin || null });
   }
   const tasks = [], pins = new Set(all(`SELECT task_id, period, start FROM overrides WHERE user_id = ? AND kind = 'pin'`, uid).map(o => `${o.task_id}:${o.period}:${Math.round(o.start / 60000)}`));
   for (const b of p.blocks) {

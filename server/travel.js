@@ -3,8 +3,8 @@
 // only for places of the next two weeks it does not know yet.
 import { all, run } from './db.js';
 import { settingsOf } from './models.js';
-import { mapsReady, travel } from './maps.js';
-import { markDirty } from './planner.js';
+import { mapsReady, travel, liveDrive } from './maps.js';
+import { markDirty, calendarEvents } from './planner.js';
 
 export const placeKey = loc => String(loc || '').trim().toLowerCase();
 // your place rules (Settings → Planning → Travel): a room code like "B03 1-161" in the place or title stands for a place
@@ -101,6 +101,46 @@ export async function refreshTravel(uid) {
     return n;
   } finally { busy.delete(uid); }
 }
+// The way there by car for each appointment, with the traffic Google expects when you leave, so the calendar shows when
+// to really leave. Measured once a day over the next two weeks; from three times the travel time before you leave
+// (1 h away: from 3 h before) every 10 minutes, in the last stretch every 5, until you leave. By bike nothing changes.
+// The plan follows when the time changes by 5 minutes or more. At most `cap` questions to Google per round.
+export function liveDue(e, rec, now = Date.now()) {
+  const min = rec?.min ?? e.travel.min, leave = e.start - min * 60000;
+  if (now > leave) return false;                                   // on the way: the last time stays
+  if (!rec || rec.start !== e.start) return true;                  // new, or moved
+  const age = now - rec.at;
+  if (now >= leave - min * 60000) return age >= 5 * 60000;          // the last stretch
+  if (now >= e.start - 3 * min * 60000) return age >= 10 * 60000;    // from 3× the travel time before
+  return age >= 864e5;                                             // once a day
+}
+const liveBusy = new Set();
+export async function refreshLive(uid, { cap = 12, now = Date.now() } = {}) {
+  if (!mapsReady() || !settingsOf(uid).plan?.home?.address || liveBusy.has(uid)) return 0;
+  liveBusy.add(uid);
+  try {
+    const evs = calendarEvents(uid, now, now + 14 * 864e5).filter(e => e.blocks && e.timed && e.travel?.there && e.travel.mode === 'car' && e.start > now && physical(e.place));
+    const rec = new Map(all('SELECT calendar_id, ext_id, start, min, at FROM event_travel WHERE user_id = ?', uid).map(x => [x.calendar_id + ':' + x.ext_id, x]));
+    // the soonest first: they matter most when Google is asked only a few times
+    let n = 0, moved = false;
+    for (const e of evs.sort((a, b) => a.start - b.start)) {
+      const r = rec.get(e.calendar_id + ':' + e.ext_id);
+      if (!liveDue(e, r, now)) continue;
+      if (n >= cap) break;
+      const leave = e.start - (r?.min ?? e.travel.min) * 60000;
+      const min = await liveDrive(uid, e.place, leave).catch(() => undefined);
+      if (min === undefined) break;   // Google is not answering: next round
+      n++; if (min == null) continue;
+      run(`INSERT INTO event_travel(user_id, calendar_id, ext_id, start, min, at) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, calendar_id, ext_id) DO UPDATE SET start = excluded.start, min = excluded.min, at = excluded.at`, uid, e.calendar_id, e.ext_id, e.start, min, now);
+      if (Math.ceil(min / 5) !== Math.ceil((r?.min ?? e.travel.min) / 5)) moved = true;   // the time blocked before it changes
+    }
+    run('DELETE FROM event_travel WHERE user_id = ? AND start < ?', uid, now - 864e5);
+    if (moved) markDirty(uid, true);
+    return n;
+  } finally { liveBusy.delete(uid); }
+}
+export async function liveTick() { for (const u of all('SELECT id FROM users WHERE disabled = 0')) await refreshLive(u.id).catch(e => console.warn('live travel', e.message)); }
 // a new home: every time is measured again
-export function homeChanged(uid) { run('DELETE FROM travel_times WHERE user_id = ?', uid); refreshTravel(uid).catch(() => {}); }
+export function homeChanged(uid) { run('DELETE FROM travel_times WHERE user_id = ?', uid); run('DELETE FROM event_travel WHERE user_id = ?', uid); refreshTravel(uid).catch(() => {}); }
 export async function travelTick() { for (const u of all('SELECT id FROM users')) await refreshTravel(u.id).catch(() => {}); }
