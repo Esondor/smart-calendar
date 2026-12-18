@@ -23,6 +23,8 @@ export function setDone(uid, taskId, period, done, via = 'app') {
   tx(() => {
     if (t.recur) {
       if (done) run(`INSERT INTO occurrences(task_id, period, status, at, by) VALUES (?, ?, 'done', ?, ?) ON CONFLICT(task_id, period) DO UPDATE SET status = 'done', at = excluded.at, by = excluded.by`, taskId, p, Date.now(), uid);
+      // a round done: its checklist starts over for the next one
+      if (done && t.points.some(x => x.done)) run('UPDATE tasks SET points = ? WHERE id = ?', JSON.stringify(t.points.map(x => ({ ...x, done: false }))), taskId);
       else run('DELETE FROM occurrences WHERE task_id = ? AND period = ?', taskId, p);
     } else {
       const cols = J(get('SELECT columns FROM projects WHERE id = ?', t.project_id).columns, []);

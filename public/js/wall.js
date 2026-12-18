@@ -39,6 +39,23 @@ function Timer({ since, planned }) {
   return html`<div class="w-timer"><span>${clockTxt(s)}</span><div class="bar"><i style=${{ width: Math.min(100, 100 * s / 60 / Math.max(1, planned)) + '%' }}></i></div><em>of ${dur(planned)}</em></div>`;
 }
 
+// how far a chore's sub-tasks are: a thin bar that fills as they are ticked off
+const Prog = ({ p }) => { const n = p.filter(x => x.done).length; return html`<span class=${'w-pb' + (n === p.length ? ' all' : '')}><i style=${{ width: (100 * n / p.length) + '%' }}></i></span>`; };
+// today's ring: what this person has done of what is planned for them today
+function Ring({ done, all }) {
+  const r = 26, c = 2 * Math.PI * r, f = all ? Math.min(1, done / all) : done ? 1 : 0;
+  return html`<svg class="w-ring" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r=${r} class="bg"/><circle cx="32" cy="32" r=${r} class="fg" style=${{ strokeDasharray: c, strokeDashoffset: c * (1 - f) }}/><text x="32" y="38">${done}</text></svg>`;
+}
+const WORDS = ['Done', 'Nice', 'Great', 'Well done', 'Spotless', 'Brilliant', 'Nailed it'];
+// a moment of reward after something is done: a check that springs in, the count of today, the streak
+function Cheer({ c }) {
+  return html`<div class="w-cheer" key=${c.k}><div class="w-cheer-in">
+    <div class="w-burst">${Array.from({ length: 12 }, (_, i) => html`<i style=${{ '--r': i * 30 + 'deg' }}></i>`)}</div>
+    <div class="w-cheer-ck">${I('check', 74, { w: 3 })}</div>
+    <div class="w-cheer-t">${c.word}</div>
+    <div class="w-cheer-m">${c.today} today${c.streak > 1 ? html` · ${I('bolt', 18)} ${c.streak} days` : ''}</div></div></div>`;
+}
+
 // add a chore: title, place, duration, person
 function AddSheet({ w, uid, done }) {
   const [f, setF] = useState({ title: '', location: (w.cfg?.defPlace && w.places.includes(w.cfg.defPlace) ? w.cfg.defPlace : w.places[0]) || '', duration: 15, people: [uid], plan: false }), [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -62,6 +79,7 @@ function AddSheet({ w, uid, done }) {
 function App() {
   const [w, setW] = useState(null), [err, setErr] = useState(''), [uid, setUid] = useState(() => { try { return +localStorage.getItem('wall-user') || null; } catch { return null; } });
   const [d, setD] = useState(null), [off, setOff] = useState(false), [pick, setPick] = useState(null), [adding, setAdding] = useState(false), idle = useRef(null), [fp, setFp] = useState('');
+  const [local, setLocal] = useState({}), [hit, setHit] = useState(null), [cheer, setCheer] = useState(null), cheerT = useRef(null);   // sub-tasks ticked here before the server answers; the reward
   // set in Smart Calendar → Settings → Tablet (read again every minute): what shows, who it starts with, text size
   const cfg = w?.cfg || {}, show = k => cfg.show?.[k] !== false;
   useEffect(() => { document.body.style.zoom = cfg.scale && cfg.scale !== 1 ? cfg.scale : ''; }, [cfg.scale]);
@@ -76,18 +94,35 @@ function App() {
       let ww = w; if (!ww || reload) { ww = await call('/api/wall'); applyBackground(ww.bg); setW(ww); }
       const first = !w && ww.cfg?.start && ww.cfg.start !== 'last' && ww.users.some(x => x.id === ww.cfg.start) ? ww.cfg.start : null;
       const u = first || (ww.users.find(x => x.id === uid) ? uid : ww.users[0]?.id); if (u !== uid) setUid(u);
-      if (u) setD(await call('/api/wall/' + u)); setOff(false);
+      let nd = null; if (u) { nd = await call('/api/wall/' + u); setD(nd); setLocal({}); } setOff(false); return nd;
     } catch (e) { if (e.status === 401 || e.status === 403) setErr('This display is not authorized.'); else setOff(true); }
   };
   useEffect(() => { if (KEY) load(); const i = setInterval(() => load(true), 60000); return () => clearInterval(i); }, [uid]);
   useEffect(() => { try { if (uid) localStorage.setItem('wall-user', uid); } catch {} }, [uid]);
   const choose = x => { setPick(x ? x.taskId : null); clearTimeout(idle.current); if (x) idle.current = setTimeout(() => setPick(null), 3 * 60000); };
-  const act = async (what, item) => { try { await call(`/api/wall/${uid}/${what}`, { task: item.taskId ?? item.id, period: item.period || 0 }); if (what === 'done' || what === 'later') choose(null); await load(); } catch { setOff(true); } };
+  const celebrate = nd => {
+    const s = nd?.stats?.find(x => x.id === uid) || { today: 1, streak: 1 };
+    navigator.vibrate?.([18, 60, 28]);
+    clearTimeout(cheerT.current); setCheer({ k: Date.now(), word: WORDS[Math.floor(Math.random() * WORDS.length)], today: s.today, streak: s.streak });
+    cheerT.current = setTimeout(() => setCheer(null), 1900);
+  };
+  const act = async (what, item) => { try { await call(`/api/wall/${uid}/${what}`, { task: item.taskId ?? item.id, period: item.period || 0 }); if (what === 'done' || what === 'later') choose(null); const nd = await load(); if (what === 'done') celebrate(nd); } catch { setOff(true); } };
+  // a sub-task ticked off: at once on the screen (a small pop and buzz), then on the server; the last one completes the chore
+  const ptsOf = x => local[x.taskId] || x.points || [];
+  const tickPoint = async (x, i) => {
+    const p0 = ptsOf(x), next = p0.map((q, j) => j === i ? { ...q, done: !q.done } : q);
+    setLocal(l => ({ ...l, [x.taskId]: next }));
+    if (next[i].done) { setHit(x.taskId + ':' + i); navigator.vibrate?.(next.every(q => q.done) ? 0 : 14); }
+    try {
+      const r = await call(`/api/wall/${uid}/point`, { task: x.taskId, period: x.period || 0, i, t: p0[i].t, done: next[i].done });
+      if (r.completed) { choose(null); celebrate(await load()); } else load();
+    } catch (e) { if (e.status === 409) load(); else { setLocal(l => ({ ...l, [x.taskId]: p0 })); setOff(true); } }
+  };
 
   if (!KEY || err) return html`<div class="w"><div class="w-empty">${I('shield', 44)}<div>${err || 'No display key.'}</div></div></div>`;
   if (w && !w.users.length) return html`<div class="w"><div class="w-empty">${I('people', 44)}<div>No wall project</div></div></div>`;
   if (!w || !d) return html`<div class="w"></div>`;
-  const now = Date.now(), all = d.chores || [], todos = d.todos || [];
+  const now = Date.now(), all = d.chores || [], todos = d.todos || [], me = (d.stats || []).find(x => x.id === uid);
   // anything can be put into focus: a planned chore, one of today, or a to-do (tap it, or ▶ to start it right away)
   const any = id => all.find(x => x.taskId === id) || d.today.find(x => x.taskId === id) || todos.find(x => x.taskId === id);
   const running = d.active && any(d.active.task_id);
@@ -105,19 +140,24 @@ function App() {
   const startNow = async x => { choose(x); await act('start', x); };
   const Row = ({ x }) => html`<div class=${'w-row' + (x.late || x.overdue ? ' late' : '') + (cur && x.taskId === cur.taskId ? ' sel' : '') + (d.active?.task_id === x.taskId ? ' run' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(x); }}>
     <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
-    <div class="tt"><b>${x.title}</b><span>${dur(x.duration)}${x.recur ? ' · repeats' : ''}</span></div>
+    <div class="tt"><b>${x.title}</b><span>${dur(x.duration)}${x.recur ? ' · repeats' : ''}${ptsOf(x).length ? ` · ${ptsOf(x).filter(q => q.done).length}/${ptsOf(x).length}` : ''}</span>${ptsOf(x).length > 0 && html`<${Prog} p=${ptsOf(x)}/>`}</div>
     <span class="tm">${d.active?.task_id === x.taskId ? I('play', 18) : when(x.start)}</span></div>`;
 
   return html`<div class="w">
     <div class="w-top">${show('clock') ? html`<${Clock}/>` : html`<div></div>`}
       ${show('add') && html`<button class="w-plus" aria-label="New chore" onClick=${() => setAdding(true)}>${I('plus', 30, { w: 2.2 })}</button>`}
-      <div class="w-people">${w.users.map(u => html`<button class=${u.id === uid ? 'on' : ''} onClick=${() => { if (u.id !== uid) { setUid(u.id); setD(null); choose(null); } }}><${Av} u=${u}/>${u.name}</button>`)}</div></div>
+      ${me && html`<div class="w-score"><${Ring} done=${me.today} all=${me.today + d.today.length}/>${me.streak > 1 && html`<span class="w-streak">${I('bolt', 18)}${me.streak}</span>`}</div>`}
+      <div class="w-people">${w.users.map(u => { const s = (d.stats || []).find(x => x.id === u.id);
+        return html`<button class=${u.id === uid ? 'on' : ''} onClick=${() => { if (u.id !== uid) { setUid(u.id); setD(null); choose(null); } }}><${Av} u=${u}/>${u.name}${s?.today > 0 && html`<em class="w-cnt">${s.today}</em>`}</button>`; })}</div></div>
     <div class="w-main">
       <div class="w-col">
         ${cur ? html`<div class=${'w-hero' + (isRun ? ' live' : '')}>
             <div class="lab">${label}${cur.location ? ' · ' + cur.location : ''}</div>
             <div class="t">${cur.title}</div>
             ${isRun ? html`<${Timer} since=${d.active.since} planned=${cur.duration}/>` : html`<div class="m">${dur(cur.duration)}${cur.overdue || cur.late ? ' · overdue' : ''}${cur.project ? ' · ' + cur.project : ''}</div>`}
+            ${ptsOf(cur).length > 0 && (() => { const P = ptsOf(cur), n = P.filter(q => q.done).length; return html`<div class="w-pts">
+              <div class="w-pts-h"><${Prog} p=${P}/><span>${n === P.length ? 'All done' : P.length - n === 1 ? '1 left' : `${n} of ${P.length}`}</span></div>
+              ${P.map((q, i) => html`<button class=${'w-pt' + (q.done ? ' tk' : '') + (hit === cur.taskId + ':' + i && q.done ? ' pop' : '')} onClick=${() => tickPoint(cur, i)}><span class="ck">${q.done ? I('check', 22, { w: 3 }) : ''}</span><span>${q.t}</span></button>`)}</div>`; })()}
             <div class="acts">
               ${isRun ? html`<button onClick=${() => act('stop', cur)}>${I('pause', 26, { w: 2.4 })}Pause</button>` : html`<button class="go" onClick=${() => act('start', cur)}>${I('play', 26, { w: 2 })}Start</button>`}
               <button class="ok" onClick=${() => act('done', cur)}>${I('check', 26, { w: 2.6 })}Done</button>
@@ -139,7 +179,7 @@ function App() {
       <div class="w-col w-over">
         ${show('todos') && (d.todos || []).length > 0 && html`<div class="w-sec">${I('list', 18)}To-do<em>${d.todos.length}</em></div><div class="w-list">${d.todos.map(x => html`<div class=${'w-row' + (cur && x.taskId === cur.taskId ? ' sel' : '') + (d.active?.task_id === x.taskId ? ' run' : '')} key=${x.taskId} onClick=${e => { if (!e.target.closest('button')) choose(x); }}>
           <button class="chk" aria-label="Done" onClick=${() => act('done', x)}></button>
-          <div class="tt"><b>${x.title}</b><span>${[x.due && new Date(x.due + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), x.points && `${x.points.done}/${x.points.all}`].filter(Boolean).join(' · ')}</span></div>
+          <div class="tt"><b>${x.title}</b><span>${[x.due && new Date(x.due + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), ptsOf(x).length && `${ptsOf(x).filter(q => q.done).length}/${ptsOf(x).length}`].filter(Boolean).join(' · ')}</span>${ptsOf(x).length > 0 && html`<${Prog} p=${ptsOf(x)}/>`}</div>
           ${x.people?.length > 1 && html`<span class="w-avs">${x.people.map(id => w.users.find(u => u.id === id)).filter(Boolean).map(u => html`<${Av} u=${u}/>`)}</span>`}
           ${d.active?.task_id !== x.taskId && html`<button class="w-go" aria-label="Start" onClick=${() => startNow(x)}>${I('play', 18, { w: 2 })}</button>`}</div>`)}</div>`}
         ${show('places') && show('placeFilter') && groups.length > 1 && html`<div class="w-fp">${[['', 'All'], ...groups.map(g => [g.p, g.p])].map(([v, l]) => html`<button class=${fp === v ? 'on' : ''} onClick=${() => setFp(v)}>${l}</button>`)}</div>`}
@@ -147,6 +187,7 @@ function App() {
           : !(d.todos || []).length && html`<div class="w-empty">${I('check', 56, { w: 2.2 })}<div>Nothing open</div></div>`}
       </div>
     </div>
+    ${cheer && html`<${Cheer} c=${cheer}/>`}
     ${off && html`<div class="w-off">Offline – retrying</div>`}
     ${adding && html`<${AddSheet} w=${w} uid=${uid} done=${async ok => { setAdding(false); if (ok) await load(); }}/>`}
   </div>`;

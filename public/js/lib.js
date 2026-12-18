@@ -306,17 +306,23 @@ export async function pickPeople(t) {
   if (!ids?.length) return;
   try { await patch('/api/tasks/' + t.id, { assignee_id: ids[0], meta: { ...(t.meta || {}), people: ids.length > 1 ? ids : undefined } }); await load(['tasks', 'plan']); } catch (e) { toast(e.message); }
 }
-// checklist items as small sub-tasks: a progress bar on the task, ticked off right there
-export function Checklist({ t, open: open0 = false }) {
-  const pts = t.points || [], [open, setOpen] = useState(open0), [L, setL] = useState(pts);
+// checklist items as small sub-tasks: a progress bar on the task, ticked off right there (open when the list is short);
+// the last one ticked completes the task, or this round of a repeating one
+export function Checklist({ t, open: open0 }) {
+  const pts = t.points || [], [open, setOpen] = useState(open0 ?? pts.length <= 5), [L, setL] = useState(pts), [hit, setHit] = useState(-1);
   useEffect(() => setL(t.points || []), [t.points]);
   if (!pts.length) return null;
-  const n = L.filter(x => x.done).length;
-  const tick = async (i, e) => { e.stopPropagation(); const next = L.map((x, j) => j === i ? { ...x, done: !x.done } : x); setL(next);
-    try { await patch('/api/tasks/' + (t.taskId || t.id), { points: next }); load(['tasks', 'plan']); } catch (x) { toast(x.message); setL(L); } };
-  return html`<div class="subs" onClick=${e => e.stopPropagation()}>
+  const n = L.filter(x => x.done).length, id = t.taskId || t.id;
+  const tick = async (i, e) => { e.stopPropagation(); e.preventDefault(); const next = L.map((x, j) => j === i ? { ...x, done: !x.done } : x); setL(next);
+    if (next[i].done) { setHit(i); navigator.vibrate?.(12); }
+    try {
+      await patch('/api/tasks/' + id, { points: next });
+      if (next[i].done && next.every(x => x.done) && t.status !== 'done') await post(`/api/tasks/${id}/done`, { period: t.period ?? t.sched?.period ?? 0 });
+      load(['tasks', 'plan']);
+    } catch (x) { toast(x.message); setL(L); } };
+  return html`<div class=${'subs' + (n === L.length ? ' all' : '')} onClick=${e => e.stopPropagation()}>
     <button type="button" class=${'subsh' + (open ? ' open' : '')} onClick=${() => setOpen(!open)}><span class="pbar"><i style=${{ width: Math.round(100 * n / L.length) + '%' }}></i></span><span>${n}/${L.length}</span></button>
-    ${open && html`<ul>${L.map((x, i) => html`<li class=${x.done ? 'ok' : ''} onClick=${e => tick(i, e)}><input type="checkbox" checked=${x.done} onClick=${e => tick(i, e)}/><span>${x.t}</span></li>`)}</ul>`}</div>`;
+    ${open && html`<ul>${L.map((x, i) => html`<li key=${i + x.t} class=${(x.done ? 'ok' : '') + (hit === i && x.done ? ' pop' : '')} onClick=${e => tick(i, e)}><span class="ck"></span><span>${x.t}</span></li>`)}</ul>`}</div>`;
 }
 export const recurText = r => !r ? '' : `${r.every > 1 ? `every ${r.every} ` : 'every '}${{ day: r.every > 1 ? 'days' : 'day', week: r.every > 1 ? 'weeks' : 'week', month: r.every > 1 ? 'months' : 'month' }[r.freq]}${r.days?.length ? ' · ' + r.days.map(d => DN[d]).join('/') : ''}${r.window && r.window !== 'any' ? ' · ' + r.window : ''}`;
 

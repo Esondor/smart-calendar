@@ -46,7 +46,8 @@ function dayData(uid, { only = null } = {}) {
   const isHome = u => !only || only.includes(u.t.project_id);
   const inWall = pid => !only || only.includes(pid);
   const item = (u, b) => ({ key: u.key, taskId: u.t.id, period: u.period ?? 0, title: u.t.title, project: u.t.p_name, color: u.t.p_color, location: u.t.location || null,
-    duration: u.t.duration, assignee: u.t.assignee_id, rotate: u.t.assign_mode === 'rotate', start: b?.s ?? null, end: b?.e ?? null, overdue: !!u.overdue || !!(p.info[u.key]?.late), recur: !!u.t.recur, followup: !!u.t.source_task });
+    duration: u.t.duration, assignee: u.t.assignee_id, rotate: u.t.assign_mode === 'rotate', start: b?.s ?? null, end: b?.e ?? null, overdue: !!u.overdue || !!(p.info[u.key]?.late), recur: !!u.t.recur, followup: !!u.t.source_task,
+    points: (u.t.points || []).map(x => ({ t: x.t, done: !!x.done })) });
   const today = [], seen = new Set();
   for (const b of p.blocks) {
     if (b.s >= end) break;
@@ -73,10 +74,23 @@ function dayData(uid, { only = null } = {}) {
   // to-dos (No Time): never planned, a plain list; due dates first
   const todos = Object.values(p.units).filter(u => !u.t.auto && isHome(u) && u.period == null)
     .sort((a, b) => (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999') || a.t.priority - b.t.priority || a.t.created_at - b.t.created_at)
-    .map(u => ({ ...item(u, null), due: u.t.deadline || null, people: Array.isArray(u.t.meta?.people) && u.t.meta.people.length ? u.t.meta.people : [u.t.assignee_id || u.t.created_by],
-      points: (u.t.points || []).length ? { done: u.t.points.filter(x => x.done).length, all: u.t.points.length } : null }));
+    .map(u => ({ ...item(u, null), due: u.t.deadline || null, people: Array.isArray(u.t.meta?.people) && u.t.meta.people.length ? u.t.meta.people : [u.t.assignee_id || u.t.created_by] }));
   const act = get('SELECT a.task_id, a.period, a.since, t.project_id FROM active a JOIN tasks t ON t.id = a.task_id WHERE a.user_id = ?', uid);
   return { now, today, also, waiting, doneToday, chores, todos, active: act && inWall(act.project_id) ? { task_id: act.task_id, period: act.period, since: act.since } : null };
+}
+
+// done today and the streak (days in a row with something done, up to today or yesterday) of each person on the wall
+export function wallStats(ids, pids, now = Date.now()) {
+  if (!pids.length) return ids.map(id => ({ id, today: 0, streak: 0 }));
+  const t0 = dayStart(isoDate(now)), from = dayStart(addDays(isoDate(now), -120)), q = pids.map(() => '?').join(',');
+  return ids.map(id => {
+    const at = all(`SELECT done_at AS at FROM tasks WHERE done_by = ? AND done_at >= ? AND project_id IN (${q})
+      UNION ALL SELECT o.at FROM occurrences o JOIN tasks t ON t.id = o.task_id WHERE o.by = ? AND o.status = 'done' AND o.at >= ? AND t.project_id IN (${q})`, id, from, ...pids, id, from, ...pids).map(r => r.at);
+    const days = new Set(at.map(x => isoDate(x)));
+    let d = isoDate(now), streak = 0; if (!days.has(d)) d = addDays(d, -1);
+    while (days.has(d)) { streak++; d = addDays(d, -1); }
+    return { id, today: at.filter(x => x >= t0).length, streak };
+  });
 }
 
 // ---------- agenda for the Mac menu bar: appointments, planned tasks and breaks ----------
@@ -267,7 +281,18 @@ export default async function extRoutes(app) {
   app.get('/api/wall', async req => { const { t, ids, pids } = wallUser(req), cfg = tabletOf(t.user_id);
     return { places: tabletPlaces(t.user_id, pids, cfg), cfg: { start: cfg.start, idle: cfg.idle, defPlace: cfg.defPlace, show: cfg.show, scale: cfg.scale },
       bg: cfg.bg || J(get('SELECT settings FROM users WHERE id = ?', t.user_id)?.settings, {}).view?.bg || 'dusk', users: ids.map(id => get('SELECT id, name, color, avatar FROM users WHERE id = ? AND disabled = 0', id)).filter(Boolean) }; });
-  app.get('/api/wall/:uid', async req => { const { uid, pids } = wallUser(req); return dayData(uid, { only: pids }); });
+  app.get('/api/wall/:uid', async req => { const { uid, ids, pids } = wallUser(req); return { ...dayData(uid, { only: pids }), stats: wallStats(ids, pids) }; });
+  // tick a sub-task (checklist point) off or on. The display's list can be a minute old: the point is named by its place and
+  // its text, and nothing changes when the list was changed meanwhile. The last one ticked completes the task (or the round)
+  app.post('/api/wall/:uid/point', async req => {
+    const { uid, task } = wallUser(req), b = req.body || {}, tid = +b.task, x = task(tid), i = +b.i;
+    const row = get('SELECT points FROM tasks WHERE id = ?', tid), pts = J(row?.points, []);
+    if (!Number.isInteger(i) || !pts[i] || pts[i].t !== String(b.t ?? '')) throw httpErr(409, 'The list was changed');
+    pts[i] = { ...pts[i], done: !!b.done };
+    run('UPDATE tasks SET points = ?, updated_at = ? WHERE id = ?', JSON.stringify(pts), Date.now(), tid);
+    if (b.done && pts.every(p => p.done)) { A.setDone(uid, tid, +(b.period || 0), true, 'wall'); return { ok: true, completed: true }; }
+    A.touchProject(x.project_id); return { ok: true };
+  });
   app.post('/api/wall/:uid/done', async req => {
     const { uid, task } = wallUser(req), tid = +req.body?.task; task(tid);
     A.setDone(uid, tid, +(req.body?.period || 0), true, 'wall'); return { ok: true };
