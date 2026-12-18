@@ -116,6 +116,8 @@ export async function openEventSheet(ev) {
         ${ev.location && !ev.editable && html`<a class="cell" style="color:inherit;text-decoration:none" href=${'https://maps.apple.com/?q=' + encodeURIComponent(ev.location)} target="_blank" rel="noopener"><span>Place</span><span class="hint" style="text-align:right;overflow:hidden;text-overflow:ellipsis">${ev.location}</span></a>`}
         ${ev.join && html`<div class="cell"><span>Online</span><a class="join" href=${ev.join} target="_blank" rel="noopener">Join</a></div>`}</div>`}
       ${ev.hidden && html`<div class="box" style="margin-bottom:12px"><div class="cell"><span class="hint">Hidden for you</span><button class="ghost" onClick=${async () => { try { await post(`/api/events/${ev.id}/show`); await load(['plan']); close(null); } catch (e) { toast(e.message); } }}>Show Again</button></div></div>`}
+      ${!ev.hidden && timed && html`<div class="menu" style="margin-bottom:12px"><button onClick=${() => close({ hide: 'one' })}>${I('eyeoff')}Hide for Me</button>
+        ${ev.recurring && html`<button onClick=${() => close({ hide: 'all' })}>${I('eyeoff')}Hide All Repeats for Me</button>`}</div>`}
       ${clash && html`<div class="sect" style="margin:0 4px 6px">Clash</div><${ClashCard} c=${clash.it} tag=${clash.tag} onChange=${() => load(['plan'])}/>`}
       <div class="box"><label class="cell"><span>Blocks time</span><input type="checkbox" checked=${f.block} onChange=${e => setF({ ...f, block: e.target.checked })}/></label>
         ${timed && html`<div class="cell"><span>Before</span>${pick('before')}</div><div class="cell"><span>After</span>${pick('after')}</div>`}
@@ -139,6 +141,8 @@ export async function openEventSheet(ev) {
         <button onClick=${() => close({ ...f, move: 'auto' })}>${I('repeat')}Auto-schedule</button></div>`}
       <div class="acts">${ev.editable && html`<button class="icon" style="margin-right:auto;color:var(--late)" title="Delete" onClick=${() => close({ ...f, del: true })}>${I('trash')}</button>`}<button onClick=${() => close({ discard: true })}>Discard</button><button class="pri" onClick=${() => close(f)}>Save</button></div></div>`; }; return html`<${B}/>`; });
   if (r?.done) return finishEvent(ev, r.done);
+  // not for you: hidden here, stays in its calendar for everyone else
+  if (r?.hide) { try { await post(`/api/events/${ev.id}/hide`, { series: r.hide === 'all' }); await load(['plan']); undoToast('Hidden', () => post(`/api/events/${ev.id}/show`), ['plan']); } catch (e) { toast(e.message); } return; }
   if (r?.track) { try { await post(`/api/events/${ev.id}/${r.track}`); await load(['plan']); } catch (e) { toast(e.message); } return; }
   if (!r) r = JSON.stringify(cur.f) !== JSON.stringify(f0) ? cur.f : null;
   if (!r || r.discard) return;

@@ -148,6 +148,8 @@ export async function dismissClash(uid, key, same = false) {
 }
 // bring a dismissed clash back (Show Again in the event's sheet)
 export function undismissClash(uid, calId, extId) {
+  const ev = get('SELECT series FROM events WHERE calendar_id = ? AND ext_id = ?', calId, extId);
+  run('DELETE FROM event_hidden WHERE user_id = ? AND calendar_id = ? AND ((series = 0 AND ext_id = ?) OR (series = 1 AND ext_id = ?))', uid, calId, extId, ev?.series ?? extId);
   run(`UPDATE conflicts SET dismissed = 0, by_me = CASE WHEN choice = 'same' THEN 0 ELSE by_me END, choice = CASE WHEN choice = 'same' THEN '' ELSE choice END
     WHERE user_id = ? AND dismissed = 1 AND ((g_cal = ? AND g_ext = ?) OR (m_cal = ? AND m_ext = ?))`, uid, calId, extId, calId, extId);
 }
@@ -155,6 +157,7 @@ export function undismissClash(uid, calId, extId) {
 // The loser of a dismissed clash, and the group copy of an appointment you also keep in your own calendar.
 export function hiddenEvents(uid, evs, s = settingsOf(uid)) {
   const out = new Set(), key = (c, x) => c + ':' + x;
+  for (const e of evs) if (e.hid) out.add(key(e.calendar_id, e.ext_id));   // Hide for Me
   for (const r of all('SELECT g_cal, g_ext, m_cal, m_ext, choice FROM conflicts WHERE user_id = ? AND dismissed = 1', uid))
     out.add(r.choice === 'work' ? key(r.m_cal, r.m_ext) : key(r.g_cal, r.g_ext));
   const groupCals = new Set(all(`SELECT id FROM calendars WHERE user_id = ? AND include_words != ''`, uid).map(r => r.id));

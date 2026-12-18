@@ -421,7 +421,17 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN avatar TEXT;             -- profile picture: a small square image (data URL, cropped and scaled down in the browser)
   `,
   // who a display shows is set only in Settings → Tablet: lists stored with a display (people added later were missing) are dropped
-  `UPDATE api_tokens SET users = '[]' WHERE kind = 'display'`
+  `UPDATE api_tokens SET users = '[]' WHERE kind = 'display'`,
+  `
+  CREATE TABLE event_hidden (                           -- "Hide for Me": an appointment (or a whole series) that is not for you; it stays for everyone else
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+    ext_id TEXT NOT NULL,                               -- the occurrence, or the series id when series = 1
+    series INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, calendar_id, ext_id, series)
+  );
+  `,
 ];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

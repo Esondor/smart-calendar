@@ -2,13 +2,15 @@
 // are copied one-way into a Google calendar of yours, e.g. "Group calendar filtered", with place, notes and call link.
 // Hide the full calendar, show the copy.
 import { all, get, run } from '../db.js';
-import { wordsPass, HIDE_TAG } from '../planner.js';
+import { wordsPass, HIDE_TAG, hiddenByMe, markDirty } from '../planner.js';
 import { googleApi as api } from './google.js';
 import { withLock } from '../lock.js';
 import { config } from '../config.js';
 import { dayStart, isoDate, addDays } from '../time.js';
 
-const pass = (c, e) => !HIDE_TAG.test(e.title + ' ' + (e.descr || '')) && wordsPass(c, e.title);
+// hidden for you (Hide for Me, or its copy deleted): no copy
+const pass = (c, e, hid) => !HIDE_TAG.test(e.title + ' ' + (e.descr || '')) && wordsPass(c, e.title)
+  && !hid.has(`${c.id}:0:${e.ext_id}`) && !(e.series != null && hid.has(`${c.id}:1:${e.series}`));
 const gTime = (ms, allDay) => allDay ? { date: isoDate(ms) } : { dateTime: new Date(ms).toISOString() };
 
 export async function mirrorCalendar(srcId) {
@@ -18,9 +20,9 @@ export async function mirrorCalendar(srcId) {
   const acc = get('SELECT * FROM accounts WHERE id = ?', dst.account_id);
   return withLock('mirror:' + src.id, async () => {
     const from = dayStart(isoDate(Date.now())) - 864e5, to = dayStart(addDays(isoDate(Date.now()), config.sync.farDays + 1));
-    const want = new Map();
+    const want = new Map(), hid = hiddenByMe(src.user_id);
     for (const e of all('SELECT * FROM events WHERE calendar_id = ? AND end > ? AND start < ? AND ours = 0', src.id, from, to))
-      if (pass(src, e)) want.set(e.ext_id, { e, sig: [e.start, e.end, e.all_day, e.title, e.free, e.location || '', e.descr || '', e.link || ''].join('|') });
+      if (pass(src, e, hid)) want.set(e.ext_id, { e, sig: [e.start, e.end, e.all_day, e.title, e.free, e.location || '', e.descr || '', e.link || ''].join('|') });
     const have = new Map(all('SELECT * FROM mirror_events WHERE calendar_id = ?', src.id).map(r => [r.src, r]));
     const path = id => `/calendars/${encodeURIComponent(dst.ext_id)}/events${id ? '/' + encodeURIComponent(id) : ''}`;
     const body = e => ({ summary: e.title, start: gTime(e.start, e.all_day), end: gTime(e.all_day ? Math.max(e.end, e.start + 864e5) : e.end, e.all_day),
@@ -28,6 +30,21 @@ export async function mirrorCalendar(srcId) {
       description: [e.descr, e.link && !String(e.descr || '').includes(e.link) ? e.link : '', `Copy of “${src.name}” [smart-calendar]`].filter(Boolean).join('\n\n'),
       extendedProperties: { private: { sc: '1', mirror: String(src.id) } } });
     let n = 0;
+    // a copy you deleted in the filtered calendar (Apple Calendar, Google …): the original is not for you. It is hidden
+    // for you (stays for everyone else, no longer blocks) and not copied again. Gone from the synced copy calendar is only
+    // a hint: Google is asked before (a copy made a moment ago is not synced back yet)
+    const synced = new Set(all('SELECT ext_id FROM events WHERE calendar_id = ?', dst.id).map(r => r.ext_id));
+    let asked = 0, hidden = 0;
+    if (synced.size) for (const [k, r] of have) {
+      if (!want.has(k) || synced.has(r.ext_id) || asked >= 20) continue;
+      asked++;
+      const g = await api(acc, 'GET', path(r.ext_id)).catch(x => x.status === 404 || x.status === 410 ? { status: 'cancelled' } : null);
+      if (g?.status !== 'cancelled') continue;
+      run('INSERT OR IGNORE INTO event_hidden(user_id, calendar_id, ext_id, series, at) VALUES (?, ?, ?, 0, ?)', src.user_id, src.id, k, Date.now());
+      run('DELETE FROM mirror_events WHERE calendar_id = ? AND src = ?', src.id, k);
+      have.delete(k); want.delete(k); hidden++;
+    }
+    if (hidden) markDirty(src.user_id, true);
     for (const [k, r] of have) {
       if (want.has(k)) continue;
       const old = get('SELECT start FROM events WHERE calendar_id = ? AND ext_id = ?', src.id, k);

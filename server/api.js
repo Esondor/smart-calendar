@@ -471,7 +471,15 @@ export default async function apiRoutes(app) {
   // track an appointment (e.g. blocked time that takes longer): Start, Pause; a task timer pauses it and the other way round
   app.post('/api/events/:id/start', async req => { const r = await startEvent(req.user.id, ownEvent(req.user.id, req.params.id)); markDirty(req.user.id, true); return r; });
   app.post('/api/events/:id/pause', async req => { ownEvent(req.user.id, req.params.id); A.pauseEvent(req.user.id); await trackedEnds(req.user.id).catch(() => {}); markDirty(req.user.id, true); return { ok: true }; });
-  app.post('/api/events/:id/show', async req => { const e = ownEvent(req.user.id, req.params.id); undismissClash(req.user.id, e.calendar_id, e.ext_id); return { ok: true }; });
+  // Hide for Me: one appointment (or all of a series) that is not for you; it stays in its calendar for everyone else,
+  // never blocks your time and leaves the filtered copy. Show Again (or Undo) brings it back
+  const remirror = calId => { if (get('SELECT mirror_to FROM calendars WHERE id = ?', calId)?.mirror_to) mirror.mirrorCalendar(calId).catch(() => {}); };
+  app.post('/api/events/:id/hide', async req => {
+    const e = ownEvent(req.user.id, req.params.id), series = !!req.body?.series && e.series && e.series !== e.ext_id;
+    run('INSERT OR IGNORE INTO event_hidden(user_id, calendar_id, ext_id, series, at) VALUES (?, ?, ?, ?, ?)', req.user.id, e.calendar_id, series ? e.series : e.ext_id, series ? 1 : 0, Date.now());
+    markDirty(req.user.id, true); remirror(e.calendar_id); return { ok: true };
+  });
+  app.post('/api/events/:id/show', async req => { const e = ownEvent(req.user.id, req.params.id); undismissClash(req.user.id, e.calendar_id, e.ext_id); markDirty(req.user.id, true); remirror(e.calendar_id); return { ok: true }; });
   app.put('/api/events/:id/buffer', async req => {
     const e = get('SELECT e.*, c.user_id FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE e.id = ?', +req.params.id);
     if (!e || e.user_id !== req.user.id) throw httpErr(404, 'Event not found');

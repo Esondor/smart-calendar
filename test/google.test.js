@@ -455,3 +455,45 @@ test('a new all-day appointment is Free unless it should block; a timed one is B
   assert.equal(store.get(a).transparency, 'transparent'); assert.equal(store.get(b).transparency, 'opaque'); assert.equal(store.get(c).transparency, 'opaque');
   for (const id of [a, b, c]) store.delete(id);
 });
+
+test('a copy deleted in the filtered calendar: the original is hidden for you (stays for others), not copied again; Show Again brings it back', async () => {
+  const { mirrorCalendar } = await import('../server/sync/mirror.js');
+  const { calendarEvents } = await import('../server/planner.js');
+  const { hiddenEvents, undismissClash } = await import('../server/conflicts.js');
+  const src = get(`SELECT id FROM calendars WHERE ext_id = 'ics'`).id, dst = get(`SELECT * FROM calendars WHERE ext_id = 'work@x'`);
+  const copyOf = title => [...store.values()].find(e => e.extendedProperties?.private?.mirror === String(src) && e.summary === title);
+  await google.syncEvents(acc, dst, Date.now() - 864e5, Date.now() + 10 * 864e5);   // the copies are in the copy calendar's cache
+  store.delete(copyOf('JD + MK').id);                                                  // deleted there (e.g. in Apple Calendar)
+  await google.syncEvents(acc, dst, Date.now() - 864e5, Date.now() + 10 * 864e5);
+  // a copy made a moment ago and not synced back yet is not taken for deleted
+  const t = Math.ceil((Date.now() + 2 * 864e5) / 3600e3) * 3600e3;
+  run(`INSERT INTO events(calendar_id, ext_id, start, end, title) VALUES (?, 'g8', ?, ?, 'JD neu')`, src, t, t + 3600e3);
+  await mirrorCalendar(src); await mirrorCalendar(src);
+  assert.ok(!copyOf('JD + MK'), 'not copied again'); assert.ok(copyOf('JD neu'));
+  assert.deepEqual(all('SELECT ext_id FROM event_hidden WHERE calendar_id = ?', src).map(r => r.ext_id), ['g3']);
+  assert.ok(get(`SELECT 1 FROM events WHERE calendar_id = ? AND ext_id = 'g3'`, src), 'the original stays');
+  const evs = calendarEvents(uid, Date.now(), Date.now() + 5 * 864e5), g3 = evs.find(e => e.ext_id === 'g3' && e.calendar_id === src);
+  assert.equal(g3.blocks, false, 'no longer blocks'); assert.ok(hiddenEvents(uid, evs).has(g3.id));
+  undismissClash(uid, src, 'g3');
+  await mirrorCalendar(src);
+  assert.ok(copyOf('JD + MK'), 'Show Again: copied again');
+  assert.equal(calendarEvents(uid, Date.now(), Date.now() + 5 * 864e5).find(e => e.ext_id === 'g3').blocks, true);
+});
+
+test('Hide for Me: one of a series, or the whole series; hidden ones leave the filtered copy', async () => {
+  const { mirrorCalendar } = await import('../server/sync/mirror.js');
+  const { calendarEvents } = await import('../server/planner.js');
+  const src = get(`SELECT id FROM calendars WHERE ext_id = 'ics'`).id;
+  const t = Math.ceil((Date.now() + 864e5) / 3600e3) * 3600e3 + 5 * 3600e3;
+  run(`INSERT INTO events(calendar_id, ext_id, series, start, end, title) VALUES (?, 's1', 'S', ?, ?, 'JD Jour fixe'), (?, 's2', 'S', ?, ?, 'JD Jour fixe')`, src, t, t + 3600e3, src, t + 864e5, t + 864e5 + 3600e3);
+  await mirrorCalendar(src);
+  const n = () => [...store.values()].filter(e => e.extendedProperties?.private?.mirror === String(src) && e.summary === 'JD Jour fixe').length;
+  assert.equal(n(), 2);
+  run(`INSERT INTO event_hidden(user_id, calendar_id, ext_id, series, at) VALUES (?, ?, 's1', 0, 0)`, uid, src);
+  const bl = () => calendarEvents(uid, Date.now(), Date.now() + 5 * 864e5).filter(e => e.series === 'S').map(e => e.blocks);
+  assert.deepEqual(bl(), [false, true]);
+  await mirrorCalendar(src); assert.equal(n(), 1, 'the hidden one left the copy');
+  run(`INSERT INTO event_hidden(user_id, calendar_id, ext_id, series, at) VALUES (?, ?, 'S', 1, 0)`, uid, src);
+  assert.deepEqual(bl(), [false, false]);
+  await mirrorCalendar(src); assert.equal(n(), 0);
+});

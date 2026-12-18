@@ -158,6 +158,7 @@ const mealOf = t => /breakfast|fr(ü|ue)hst(ü|ue)ck/i.test(t) ? 'breakfast' : /
 // Rules: a per-event (per series) choice wins; an event with travel time always blocks;
 // a blocking timed event at a place you go to gets the way there from home before it (travel.js: by bike or by car);
 // every other blocking timed event gets the default buffer (Settings → Plan), but only on a side where no other event is right next to it.
+export const hiddenByMe = uid => new Set(all('SELECT calendar_id, series, ext_id FROM event_hidden WHERE user_id = ?', uid).map(h => `${h.calendar_id}:${h.series}:${h.ext_id}`));
 export function calendarEvents(uid, from, to, settings = settingsOf(uid)) {
   const def = Math.max(0, +(settings.plan?.eventBuffer ?? 15) || 0), bikeMax = settings.plan?.bikeMax ?? 25;
   const rows = all(`SELECT e.id, e.calendar_id, e.ext_id, e.series, e.start, e.end, e.all_day, e.title, e.free, e.descr, e.location, e.link, e.dup, c.name AS cal, c.color, c.use_busy, c.include_words, c.exclude_words, c.only_mine,
@@ -171,12 +172,15 @@ export function calendarEvents(uid, from, to, settings = settingsOf(uid)) {
   // tracked and still running past its end: it keeps its time, 30 min more each time, until Done or Pause
   const now = Date.now();
   for (const r of rows) if (r.t_since && !r.t_done && !r.all_day && r.start <= now && r.end <= now + 60000) r.end = openEnd(r.end, now + 60000);
+  // hidden for you ("Hide for Me", or its copy deleted in a filtered calendar): never blocks, no buffers, no travel
+  const hid = hiddenByMe(uid);
+  for (const r of rows) r.hid = hid.has(`${r.calendar_id}:0:${r.ext_id}`) || (r.series != null && hid.has(`${r.calendar_id}:1:${r.series}`));
   // where you go for each event (place rules) and the way there from home
   const rules = settings.plan?.places || [], tt = new Map(all('SELECT place, car, bike FROM travel_times WHERE user_id = ?', uid).map(t => [t.place, t]));
   for (const r of rows) { const rule = ruleOf(r, rules); r.pin = rule?.lat != null ? { label: rule.place, url: pinUrl(rule) } : null; r.place = placeOf(r, rules); const t = tt.get(placeKey(r.place)); r.tv_car = t?.car ?? null; r.tv_bike = t?.bike ?? null; }
   const evs = rows.map(r => {
     const custom = r.b_before != null || r.b_after != null, timed = !r.all_day && r.end - r.start < 864e5;
-    const block = r.b_block != null ? !!r.b_block : (custom && (r.b_before || r.b_after)) ? true : blocksByRule(r, settings.plan);
+    const block = r.hid ? false : r.b_block != null ? !!r.b_block : (custom && (r.b_before || r.b_after)) ? true : blocksByRule(r, settings.plan);
     const way = !custom && block && timed && physical(r.place) && (r.tv_car != null || r.tv_bike != null) ? travelMode({ car: r.tv_car, bike: r.tv_bike }, bikeMax) : null;
     // travel: the way there before it (there) and, for the day's last place, home after it (home); minutes rounded up to 5
     const travel = way && way.min >= 3 ? { ...way, before: Math.max(Math.ceil(way.min / 5) * 5, def), there: true, home: false } : null;   // never shorter than the usual buffer
