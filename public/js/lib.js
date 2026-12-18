@@ -36,6 +36,23 @@ export const eventBack = ev => post('/api/events/undo', { calendar_id: ev.calend
 // a deleted task (with its sub-tasks, rounds, sessions …) back, within an hour
 export const deleteTask = async (id, msg = 'Deleted') => { const r = await del('/api/tasks/' + id); undoToast(msg, () => post('/api/tasks/restore', { token: r.undo })); return r; };
 export const del = p => api(p, { method: 'DELETE', body: {} });
+// deleting an appointment of a calendar with a filtered copy: asked where. By default only the copy (Hide for Me: the
+// original stays in its calendar, no longer blocks); "Also in …" deletes the original too. 'copy' | 'orig' | null (cancelled)
+export async function deleteWhere(ev, all = false) {
+  const cals = S.state.accounts.flatMap(a => a.calendars || []), src = cals.find(c => c.id === ev.calendar_id), copy = src?.mirror_to && cals.find(c => c.id === src.mirror_to);
+  const what = `Delete “${ev.title}”${all ? ' and all its repeats' : ''}?`;
+  if (!copy || ev.mine === false || ev.hidden) return !all || await confirmDialog(what, 'Delete', true) ? 'orig' : null;
+  return openModal(close => html`<div class="modal sm" onKeyDown=${e => e.key === 'Enter' && close('copy')}><p style="margin:0 0 6px">${what}</p>
+    <div class="acts"><button onClick=${() => close(null)}>Cancel</button><button class="danger" onClick=${() => close('orig')}>Also in ${src.name}</button><button class="pri" onClick=${() => close('copy')}>Only in ${copy.name}</button></div></div>`);
+}
+// the event gone where deleteWhere said, with Undo; false when cancelled. undo(fn) gets the way back (the calendar's ⌘Z)
+export async function deleteEvent(ev, all = false, undo) {
+  const w = await deleteWhere(ev, all); if (!w) return false;
+  if (w === 'copy') { await post(`/api/events/${ev.id}/hide`, { series: all }); const back = () => post(`/api/events/${ev.id}/show`); if (undo) undo(back); else undoToast('Deleted in copy', back, ['plan']); return true; }
+  await del(`/api/events/${ev.id}?scope=${all ? 'all' : 'one'}`);
+  if (all) { if (!undo) toast('Deleted'); return true; }
+  const back = () => restoreEvent(ev); if (undo) undo(back); else undoToast('Deleted', back, ['plan']); return true;
+}
 
 // ---------- store ----------
 const subs = new Set();

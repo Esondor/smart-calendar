@@ -1,6 +1,6 @@
 // The sheet of a calendar event (Calendar and Now): title, day, time, calendar; whether it blocks, travel time;
 // the times it may be moved to (an hours set, e.g. a doctor's opening hours) and buttons to move it to the next free time.
-import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN, DayChip, TimeDials, DurDial, undoToast, restoreEvent, eventBack } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN, DayChip, TimeDials, DurDial, undoToast, restoreEvent, eventBack, deleteEvent } from './lib.js';
 export { SwitchN };
 import { I } from './icons.js';
 
@@ -149,10 +149,9 @@ export async function openEventSheet(ev) {
   if (!r || r.discard) return;
   let id = ev.id;
   if (r.del) {
-    // one event: gone at once, Undo brings it back as it was; a whole series cannot come back, so it is asked first
-    const all_ = ev.recurring && r.scope === 'all';
-    if (all_ && !(await confirmDialog(`Delete “${ev.title}” and all its repeats?`, 'Delete', true))) return;
-    try { await api(`/api/events/${ev.id}?scope=${r.scope}`, { method: 'DELETE', body: {} }); await load(['plan']); if (all_) toast('Deleted'); else undoToast('Deleted', () => restoreEvent(ev), ['plan']); } catch (e) { toast(e.message); } return;
+    // one event: gone at once, Undo brings it back as it was; a whole series cannot come back, so it is asked first.
+    // With a filtered copy it is asked where: by default only in the copy, the original stays
+    try { if (await deleteEvent(ev, ev.recurring && r.scope === 'all')) await load(['plan']); } catch (e) { toast(e.message); } return;
   }
   try {
     const rule = {};

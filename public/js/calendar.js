@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick, SwitchN, eventBack, restoreEvent } from './lib.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick, SwitchN, eventBack, deleteEvent } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { blockTime } from './now.js';
@@ -393,8 +393,7 @@ export default function CalendarView() {
         else { const r = await api('/api/tasks/' + id, { method: 'DELETE', body: {} }); remember(() => post('/api/tasks/restore', { token: r.undo })); }
       } else if (it.kind === 'event') {
         const ev = it.ev; if (!ev.editable) return;
-        await api(`/api/events/${ev.id}?scope=one`, { method: 'DELETE', body: {} });
-        remember(() => restoreEvent(ev));
+        if (!(await deleteEvent(ev, false, remember))) return;
       } else if (it.kind === 'busy') { if (await saveBusy(it.bu, { remove: true })) toast('Removed', 6000, undo); return; }
       else if (it.kind === 'log') { const r = await api('/api/worklog/' + it.id, { method: 'DELETE', body: {} }); const w = r.session; remember(() => post('/api/worklog', w)); }
       await load(['plan', 'tasks']);
