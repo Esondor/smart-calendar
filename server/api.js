@@ -429,6 +429,22 @@ export default async function apiRoutes(app) {
     try { await google.deleteEvent(req.user.id, e, req.query.scope === 'all' ? 'all' : 'one'); } catch (x) { gerr(x); }
     markDirty(req.user.id, true); return { ok: true };
   });
+  // Undo in the app: a deleted event back (restore), or a moved one back to its old time; found by calendar and Google id,
+  // since its id here changes with every change
+  app.post('/api/events/undo', async req => {
+    const b = req.body || {}, calId = int(b.calendar_id), ext = str(b.ext_id, 1024);
+    try {
+      if (b.restore) await google.restoreEvent(req.user.id, calId, ext, { title: str(b.title, 300), start: int(b.start), end: int(b.end), all_day: !!b.all_day, location: b.location ? str(b.location, 500) : null, free: b.free == null ? null : !!b.free });
+      else {
+        const r = get('SELECT e.id FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.user_id = ? AND e.calendar_id = ? AND e.ext_id = ?', req.user.id, calId, ext);
+        if (!r) throw httpErr(404, 'Can no longer be undone');
+        const e = ownEvent(req.user.id, r.id), start = int(b.start, e.start), end = int(b.end, e.end);
+        if (!(end > start)) throw httpErr(400, 'End must be after start');
+        await google.updateEvent(req.user.id, e, { start, end, title: null, calendar_id: null, all_day: null }, 'one');
+      }
+    } catch (x) { if (x.statusCode) throw x; gerr(x); }
+    markDirty(req.user.id, true); return { ok: true };
+  });
   app.post('/api/events', async req => {
     const b = req.body || {}, start = int(b.start), end = int(b.end);
     if (!(end > start)) throw httpErr(400, 'End must be after start');

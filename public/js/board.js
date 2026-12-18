@@ -1,4 +1,4 @@
-import { html, useState, useEffect, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor, People, peopleOf, pickPeople, projectById, Checklist, SwitchN } from './lib.js';
+import { html, useState, useEffect, S, api, post, patch, del, load, toast, undoToast, deleteTask, openModal, confirmDialog, when, dh, Avatar, recurText, SH, fromIso, go, InviteBox, priColor, People, peopleOf, pickPeople, projectById, Checklist, SwitchN } from './lib.js';
 import { openTask } from './taskedit.js';
 import { findTime } from './bookings.js';
 import { I } from './icons.js';
@@ -83,7 +83,7 @@ function Card({ t, cols, onDragStart }) {
   const s = t.sched, ordered = !!s?.ordered, roundDone = t.recur && (t.occ || []).some(o => o.period === t.period && o.status === 'done');
   const done = t.status === 'done' || roundDone;
   const check = async e => { e.stopPropagation(); try { await post(`/api/tasks/${t.id}/done`, { period: roundDone ? t.period : (s?.period ?? t.period ?? 0), done: !done }); await load(['tasks', 'plan']); } catch (x) { toast(x.message); } };
-  const next = async e => { e.stopPropagation(); await patch('/api/tasks/' + t.id, { col: Math.min(cols - 1, t.col + 1) }); load(['tasks', 'plan']); };
+  const next = async e => { e.stopPropagation(); const c0 = t.col; await patch('/api/tasks/' + t.id, { col: Math.min(cols - 1, t.col + 1) }); load(['tasks', 'plan']); undoToast('Moved', () => patch('/api/tasks/' + t.id, { col: c0 })); };
   return html`<div class=${'card' + (done ? ' done' : '')} draggable="true" onDragStart=${e => onDragStart(e, t)} onClick=${() => openTask(t.id)}>
     <div class="ct"><input type="checkbox" checked=${done} onClick=${check}/><span>${t.title}</span>${!ordered && html`<span class="flag" style=${{ background: priColor(t.sched?.pri ?? t.priority) }}></span>`}</div>
     <div class="cm">
@@ -162,7 +162,8 @@ export default function ProjectView({ id }) {
     const idx = cards.findIndex(c => c.getBoundingClientRect().top + c.offsetHeight / 2 > y);
     const L = byCol[ci].filter(x => x.id !== tid), before = L[idx < 0 ? L.length : idx], after = L[(idx < 0 ? L.length : idx) - 1];
     const sort = before && after ? (before.sort + after.sort) / 2 : before ? before.sort - 1 : after ? after.sort + 1 : 0;
-    try { await patch('/api/tasks/' + tid, { col: ci, sort }); await load(['tasks', 'plan']); } catch (x) { toast(x.message); }
+    if (t.col === ci && t.sort === sort) return;
+    try { await patch('/api/tasks/' + tid, { col: ci, sort }); await load(['tasks', 'plan']); if (t.col !== ci) undoToast(`Moved to ${cols[ci]}`, () => patch('/api/tasks/' + tid, { col: t.col, sort: t.sort })); } catch (x) { toast(x.message); }
   };
   return html`<div style="display:flex;flex-direction:column;height:100%">
     <div class="ptools">${seg}<${Progress} p=${p}/>

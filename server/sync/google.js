@@ -467,6 +467,15 @@ export async function deleteEvent(uid, ev, scope = 'one') {
   await api(acc, 'DELETE', evPath(cal, id), null, { sendUpdates: 'none' }).catch(e => { if (e.status !== 404 && e.status !== 410) throw e; });
   if (id === ev.series) run('DELETE FROM events WHERE calendar_id = ? AND series = ?', cal.id, ev.series); else run('DELETE FROM events WHERE id = ?', ev.id);
 }
+// undo of a delete: Google keeps a deleted event for a while and gives it back as it was (notes, guests, call link);
+// if that no longer works, it is created again from what the app knew
+export async function restoreEvent(uid, calId, extId, fallback) {
+  const { cal, acc } = writableCal(uid, calId);
+  try { const g = await api(acc, 'PATCH', evPath(cal, extId), { status: 'confirmed' }, { sendUpdates: 'none' }); await refresh(acc, cal, evTime(g.start), evTime(g.end || g.start, true)); return true; }
+  catch (e) { if (e.status !== 404 && e.status !== 410 && e.status !== 403) throw e; }
+  if (!fallback?.start || !fallback?.end) throw Object.assign(new Error('Can no longer be undone'), { statusCode: 404 });
+  await createEvent(uid, calId, fallback); return true;
+}
 // free: shown as Free (does not block); not given: Busy, an all-day event Free (Google's own default)
 export async function createEvent(uid, calId, { title, start, end, all_day, location, descr, dup, free = null }) {
   const { cal, acc } = writableCal(uid, calId);

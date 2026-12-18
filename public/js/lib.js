@@ -28,6 +28,13 @@ export const post = async (p, body = {}) => {
   return r;
 };
 export const patch = (p, body = {}) => api(p, { method: 'PATCH', body });
+// a delete or a move: the toast says so, with Undo for a few seconds (the only toast for that action)
+export const undoToast = (msg, fn, what = ['plan', 'tasks']) => toast(msg, 6000, async () => { try { await fn(); await load(what); toast('Undone'); } catch (e) { toast(e.message); } });
+// a calendar event back: deleted → restored as it was, moved → its old time (found by calendar and Google id)
+export const restoreEvent = ev => post('/api/events/undo', { restore: true, calendar_id: ev.calendar_id, ext_id: ev.ext_id, title: ev.title, start: ev.start, end: ev.end, all_day: !!ev.all_day, location: ev.location || null, free: !!ev.free });
+export const eventBack = ev => post('/api/events/undo', { calendar_id: ev.calendar_id, ext_id: ev.ext_id, start: ev.start, end: ev.end });
+// a deleted task (with its sub-tasks, rounds, sessions …) back, within an hour
+export const deleteTask = async (id, msg = 'Deleted') => { const r = await del('/api/tasks/' + id); undoToast(msg, () => post('/api/tasks/restore', { token: r.undo })); return r; };
 export const del = p => api(p, { method: 'DELETE', body: {} });
 
 // ---------- store ----------

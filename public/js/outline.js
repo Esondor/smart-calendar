@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, S, post, patch, del, load, toast, askMinutes, when, dh, openModal, confirmDialog } from './lib.js';
+import { html, useState, useEffect, useRef, S, post, patch, del, load, toast, undoToast, deleteTask, askMinutes, when, dh, openModal, confirmDialog } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { FocusCard, IntrBar, Timeline, FinishLines, currentUnit, moveDialog } from './now.js';
@@ -41,13 +41,12 @@ async function editNode(p, node, siblings) {
   if (!r) return;
   try {
     if (r.del) {
-      const n = S.state.tasks.filter(t => t.parent_id === node.id).length;
-      if (!(await confirmDialog(`Delete “${node.title}”${n ? ' with everything in it' : ''}?`, 'Delete', true))) return;
-      await del('/api/tasks/' + node.id);
+      await deleteTask(node.id);   // with everything in it; Undo brings all of it back
     } else if (r.move) {
       const L = siblings.map((x, k) => ({ id: x.id, sort: k })), i = siblings.indexOf(node), j = i + r.move;
       [L[i].sort, L[j].sort] = [L[j].sort, L[i].sort];
       await post('/api/tasks/reorder', L);
+      undoToast('Moved', () => post('/api/tasks/reorder', siblings.map((x, k) => ({ id: x.id, sort: k }))));
     } else {
       const meta = { ...node.meta, ...(isCh ? { short: r.short.trim() || r.title.slice(0, 24), thread: r.thread.trim(), role: r.role.trim(), out: r.out.trim() } : { warn: r.warn.trim(), pts: r.pts.split('\n').map(x => x.trim()).filter(Boolean) }) };
       await patch('/api/tasks/' + node.id, { title: r.title.trim(), meta });

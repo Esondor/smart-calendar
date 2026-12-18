@@ -1,4 +1,4 @@
-import { html, useState, S, api, post, patch, del, load, toast, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Dial, DurDial } from './lib.js';
+import { html, useState, S, api, post, patch, del, load, toast, undoToast, deleteTask, openModal, confirmDialog, when, dh, DN, PRI, projectById, SH, n24, priColor, fromIso, isoDate, hm, PeoplePick, peopleOf, Dial, DurDial } from './lib.js';
 import { I } from './icons.js';
 import { moveDialog } from './now.js';
 import { PlaceInput, googleCals, SwitchN, hoursOpts, atTime, Duration, hoursAt, lastUsed, DateTime } from './eventsheet.js';
@@ -133,7 +133,7 @@ function Editor({ task, opts, close }) {
       <li><button class="ghost" style="padding-left:0" onClick=${() => set({ points: [...f.points, { t: '', done: false }] })}>${I('plus', 16)}Checklist Item</button></li></ul>
     <textarea placeholder="Notes" value=${f.notes} onInput=${e => set({ notes: e.target.value })}></textarea>
     <div class="acts">
-      ${task && html`<button class="icon" style="margin-right:auto;color:var(--late)" title="Delete" onClick=${async () => { if (await confirmDialog(`Delete “${task.title}”?`, 'Delete', true)) act(() => del('/api/tasks/' + task.id)); }}>${I('trash')}</button>`}
+      ${task && html`<button class="icon" style="margin-right:auto;color:var(--late)" title="Delete" onClick=${() => act(() => deleteTask(task.id))}>${I('trash')}</button>`}
       ${task && task.status !== 'done' && html`
         <button onClick=${() => act(() => post('/api/timer/start', { task: task.id, period }))}>${I('play', 15)}Start</button>
         ${task.auto && html`<button onClick=${() => { close(null); moveDialog({ taskId: task.id, period, title: task.title, recur: !!task.recur }); }}>Postpone</button>`}

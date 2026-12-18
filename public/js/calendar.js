@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick, SwitchN } from './lib.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, S, api, post, patch, load, toast, openModal, confirmDialog, startOfDay, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, isAppt, parseQuick, SwitchN, eventBack, restoreEvent } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { blockTime } from './now.js';
@@ -361,11 +361,11 @@ export default function CalendarView() {
       const ev = g.it.ev;
       if (ev.recurring && !(await confirmDialog(`Move only this “${ev.title}”?`, 'This Event'))) return unpaint(el);
       setSel(null);
-      try { await patch('/api/events/' + ev.id, { start: s, end: e }); remember(() => patch('/api/events/' + ev.id, { start: ev.start, end: ev.end })); await load(['plan']); } catch (err) { toast(err.message); }
+      try { await patch('/api/events/' + ev.id, { start: s, end: e }); remember(() => eventBack(ev)); await load(['plan']); toast('Moved', 6000, undo); } catch (err) { toast(err.message); }
       return unpaint(elOf(g));
     }
-    if (isBusy) { setSel(null); await saveBusy(g.it.bu, { s, e }); return unpaint(elOf(g)); }
-    if (isLog) { setSel(null); try { const { id, s: s0, e: e0 } = g.it; await patch('/api/worklog/' + id, { start: s, end: e }); remember(() => patch('/api/worklog/' + id, { start: s0, end: e0 })); await load(['plan', 'tasks']); } catch (err) { toast(err.message); } return unpaint(elOf(g)); }
+    if (isBusy) { setSel(null); if (await saveBusy(g.it.bu, { s, e })) toast('Moved', 6000, undo); return unpaint(elOf(g)); }
+    if (isLog) { setSel(null); try { const { id, s: s0, e: e0 } = g.it; await patch('/api/worklog/' + id, { start: s, end: e }); remember(() => patch('/api/worklog/' + id, { start: s0, end: e0 })); await load(['plan', 'tasks']); toast('Moved', 6000, undo); } catch (err) { toast(err.message); } return unpaint(elOf(g)); }
     unpaint(el); place(g.it, s, e);
   }
   // a break, blocked time or one day of a fixed break (Lunch, …): moved, changed or removed here; a fixed one only on that day
@@ -378,8 +378,8 @@ export default function CalendarView() {
         const date = isoDate(bu.s), r = await post(`/api/fixed/${bu.fixedId}/day`, { date, start: s, end: e, title: t || bu.t, remove: !!remove });
         remember(() => api(`/api/fixed/${bu.fixedId}/day?date=${date}${r?.id ? '&break=' + r.id : ''}`, { method: 'DELETE', body: {} }));
       }
-      await load(['plan']);
-    } catch (err) { toast(err.message); }
+      await load(['plan']); return true;
+    } catch (err) { toast(err.message); return false; }
   };
   // ⌫ / Delete: the selected item goes; a planned task to the Later list (a repeating one skips this round), an
   // appointment out of its calendar, a break or a logged session away; ⌘Z puts it back
@@ -394,8 +394,8 @@ export default function CalendarView() {
       } else if (it.kind === 'event') {
         const ev = it.ev; if (!ev.editable) return;
         await api(`/api/events/${ev.id}?scope=one`, { method: 'DELETE', body: {} });
-        remember(() => post('/api/events', { calendar_id: ev.calendar_id, title: ev.title, start: ev.start, end: ev.end, all_day: !!ev.all_day, location: ev.location || null, free: !ev.blocks }));
-      } else if (it.kind === 'busy') { await saveBusy(it.bu, { remove: true }); return toast('Removed', 6000, undo); }
+        remember(() => restoreEvent(ev));
+      } else if (it.kind === 'busy') { if (await saveBusy(it.bu, { remove: true })) toast('Removed', 6000, undo); return; }
       else if (it.kind === 'log') { const r = await api('/api/worklog/' + it.id, { method: 'DELETE', body: {} }); const w = r.session; remember(() => post('/api/worklog', w)); }
       await load(['plan', 'tasks']);
       toast(it.kind === 'block' && (it.b.pinned || moved(it)) ? 'Back to auto-schedule' : it.kind === 'block' && it.u.recur ? 'Skipped' : 'Deleted', 6000, undo);
@@ -426,7 +426,7 @@ export default function CalendarView() {
         <input type="text" style="width:100%;margin-top:8px" placeholder="Title" value=${t} onInput=${x => setT(x.target.value)}/>
         <div class="acts"><button class="danger" onClick=${() => close({ remove: true })}>${bu.id ? 'Remove' : 'Skip This Day'}</button><span style="flex:1"></span><button onClick=${() => close(null)}>Cancel</button><button class="pri" onClick=${() => close({ d, s, e, t })}>Save</button></div></div>`; }; return html`<${B}/>`; });
     if (!r) return;
-    if (r.remove) { await saveBusy(bu, { remove: true }); return toast('Removed', 6000, undo); }
+    if (r.remove) { if (await saveBusy(bu, { remove: true })) toast('Removed', 6000, undo); return; }
     const base = fromIso(r.d), toMs = x => base + (+x.slice(0, 2) * 60 + +x.slice(3)) * 60000;
     if (toMs(r.e) <= toMs(r.s)) return toast('End must be after start');
     saveBusy(bu, { s: toMs(r.s), e: toMs(r.e), t: r.t.trim() });

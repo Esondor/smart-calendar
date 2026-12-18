@@ -1,6 +1,6 @@
 // The sheet of a calendar event (Calendar and Now): title, day, time, calendar; whether it blocks, travel time;
 // the times it may be moved to (an hours set, e.g. a doctor's opening hours) and buttons to move it to the next free time.
-import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN, DayChip, TimeDials, DurDial } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, patch, post, load, toast, openModal, confirmDialog, askMinutes, addDays, hm, DN, SH, dh, isoDate, fromIso, n24, priColor, parseDur, SwitchN, DayChip, TimeDials, DurDial, undoToast, restoreEvent, eventBack } from './lib.js';
 export { SwitchN };
 import { I } from './icons.js';
 
@@ -144,8 +144,10 @@ export async function openEventSheet(ev) {
   if (!r || r.discard) return;
   let id = ev.id;
   if (r.del) {
-    if (!(await confirmDialog(`Delete “${ev.title}”${ev.recurring && r.scope === 'all' ? ' and all its repeats' : ''}?`, 'Delete', true))) return;
-    try { await api(`/api/events/${ev.id}?scope=${r.scope}`, { method: 'DELETE', body: {} }); await load(['plan']); toast('Deleted'); } catch (e) { toast(e.message); } return;
+    // one event: gone at once, Undo brings it back as it was; a whole series cannot come back, so it is asked first
+    const all_ = ev.recurring && r.scope === 'all';
+    if (all_ && !(await confirmDialog(`Delete “${ev.title}” and all its repeats?`, 'Delete', true))) return;
+    try { await api(`/api/events/${ev.id}?scope=${r.scope}`, { method: 'DELETE', body: {} }); await load(['plan']); if (all_) toast('Deleted'); else undoToast('Deleted', () => restoreEvent(ev), ['plan']); } catch (e) { toast(e.message); } return;
   }
   try {
     const rule = {};
@@ -161,7 +163,7 @@ export async function openEventSheet(ev) {
     }
     if (r.move) {
       const m = await post(`/api/events/${ev.id}/reschedule`, { from: r.move });
-      toast(`Moved to ${DN[new Date(m.start).getDay()]} ${SH(m.start)}, ${hm(m.start)}`);
+      undoToast(`Moved to ${DN[new Date(m.start).getDay()]} ${SH(m.start)}, ${hm(m.start)}`, () => eventBack(ev), ['plan']);
     } else if (ev.editable) {
       const ch = {};
       if (r.title.trim() && r.title !== e0.title) ch.title = r.title.trim();
@@ -171,7 +173,8 @@ export async function openEventSheet(ev) {
       }
       if (r.cal !== e0.cal) ch.calendar_id = r.cal;
       if (r.location !== e0.location) ch.location = r.location;
-      if (Object.keys(ch).length) { const x = await patch('/api/events/' + ev.id, { ...ch, scope: r.scope }); if (x?.id) id = x.id; }
+      if (Object.keys(ch).length) { const x = await patch('/api/events/' + ev.id, { ...ch, scope: r.scope }); if (x?.id) id = x.id;
+        if (ch.start != null && r.scope !== 'all' && !ch.calendar_id) undoToast('Moved', () => eventBack(ev), ['plan']); }
     }
     const changed = r.before !== ev.before || r.after !== ev.after;
     const body = { block: r.block === ev.blocks && ev.forced == null ? null : r.block,
