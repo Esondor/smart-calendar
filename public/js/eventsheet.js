@@ -110,8 +110,7 @@ export async function openEventSheet(ev) {
     const pick = k => html`<select value=${f[k]} disabled=${!f.block} onChange=${e => setF({ ...f, [k]: +e.target.value, tmode: null })}>${[...new Set([...OPT, f[k]])].sort((a, b) => a - b).map(m => html`<option value=${m}>${m ? dh(m) : 'None'}</option>`)}</select>`;
     // Car / Bike: the way there and back; by car it is kept up to date with the traffic
     const travelTo = (m, k) => { const r = Math.ceil(m / 5) * 5; setF({ ...f, block: true, before: r, after: r, tmode: r ? k : null }); };
-    return html`<div class="modal sm"><div class="chead"><span class="tile">${I('calendar', 16)}</span><span class="eyebrow">Appointment</span><span class="aside">${DN[new Date(ev.start).getDay()]} ${SH(ev.start)}</span></div>
-      ${ev.editable ? html`<${EventFields} f=${f} set=${x => setF({ ...f, ...x })} cals=${cals} recurring=${ev.recurring} onTravel=${timed ? travelTo : null} travel=${f.before}/><div class="hint" style="margin:6px 0 10px">${ev.cal}${ev.recurring ? ' · Repeats' : ''}${(ev.alsoIn || []).length ? ' · also ' + ev.alsoIn.map(c => c.name).join(', ') : ''}</div>`
+    return html`<div class="modal sm">${ev.editable ? html`<${EventFields} f=${f} set=${x => setF({ ...f, ...x })} cals=${cals} recurring=${ev.recurring} onTravel=${timed ? travelTo : null} travel=${f.before}/><div class="hint" style="margin:6px 0 10px">${ev.cal}${ev.recurring ? ' · Repeats' : ''}${(ev.alsoIn || []).length ? ' · also ' + ev.alsoIn.map(c => c.name).join(', ') : ''}</div>`
       : html`<h3>${ev.title} <${AlsoDots} ev=${ev}/></h3><div class="hint" style="margin:-4px 0 8px">${DN[new Date(ev.start).getDay()]} ${SH(ev.start)}${timed ? `, ${hm(ev.start)}–${hm(ev.end)}` : ''} · ${ev.cal}${ev.recurring ? ' · Repeats' : ''}</div>`}
       ${(ev.join || ev.pin || (ev.location && !ev.editable)) && html`<div class="box" style="margin-bottom:12px">
         ${ev.pin && html`<a class="cell" style="color:inherit;text-decoration:none" href=${ev.pin.url} target="_blank" rel="noopener"><span class="row" style="gap:6px">${I('pin', 14)}${ev.pin.label}</span><span class="hint">Google Maps</span></a>`}
@@ -243,8 +242,7 @@ export async function newAppointment(at = null, end = null, pre = {}) {
     // what is still missing: shown in red once you press Add
     const miss = new Set([!f.title.trim() && 'title', plan && f.win && !f.days.length && 'days', plan && f.win && f.we <= f.ws && 'between', plan && e && e <= s && 'due',
       !plan && (f.all_day ? f.ed < f.sd : !(e > s)) && 'end'].filter(Boolean)), ok = !miss.size, bad = k => f.tried && miss.has(k) ? ' bad' : '';
-    return html`<div class="modal sm appt fixh"><div class="chead"><span class="tile" key=${plan ? 'p' : 't'}>${I(plan ? 'bolt' : 'calendar', 16)}</span><span class="eyebrow">New Appointment</span></div>
-      <input type="text" class=${'ttl' + bad('title')} placeholder="Title" value=${f.title} onInput=${x => set({ title: x.target.value })}/>
+    return html`<div class="modal sm appt fixh"><input type="text" class=${'ttl' + bad('title')} placeholder="Title" value=${f.title} onInput=${x => set({ title: x.target.value })}/>
       ${(cals.length > 0 || W.length > 0) && html`<div style="margin-top:12px"><${Switch2} a="Time" b="Planned" right=${plan} set=${v => set({ plan: v })}/></div>`}
       <div class="box" style="margin-top:12px">
         ${ppl?.length > 0 && html`<div class="cell ncell"><span>With</span><div class="chips">${ppl.map(u => html`<button type="button" class=${'chipb' + (W.includes(u.id) ? ' on' : '')} onClick=${() => setF(p => { const w = p.with || []; return { ...p, with: w.includes(u.id) ? w.filter(x => x !== u.id) : [...w, u.id] }; })}>${u.name}</button>`)}</div></div>`}

@@ -1,10 +1,8 @@
 // Order view: the order a project is worked through (for a thesis: the writing order), in phases.
 // Drag a section or task by its handle to move it, a phase by its handle to move the whole phase. The planner follows this order.
-import { html, useState, useEffect, useLayoutEffect, useRef, S, api, load, toast, dh, SH, DN, openModal } from './lib.js';
+import { html, useState, useEffect, useRef, S, api, load, toast, dh, SH, DN, openModal } from './lib.js';
 import { I } from './icons.js';
 
-// where an element sits in the scroller, without the transforms of rows still gliding
-const topIn = (sc, el) => { let y = 0; while (el && el !== sc) { y += el.offsetTop; el = el.offsetParent; } return y; };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const day = ms => `${DN[new Date(ms).getDay()]} ${SH(ms)}`;
 const ask = (title, value = '') => openModal(close => { const B = () => { const [v, setV] = useState(value); return html`<div class="modal sm"><h3>${title}</h3>
@@ -13,18 +11,7 @@ const ask = (title, value = '') => openModal(close => { const B = () => { const 
 
 export default function OrderView({ p }) {
   const st = S.state, ref = useRef(), dragging = useRef(false);
-  const [phases, setPhases] = useState(null), [drag, setDrag] = useState(null), pos = useRef(new Map()), fns = useRef({});
-  // while dragging, the rows that make room glide to their new place (and so does the one carried)
-  useLayoutEffect(() => {
-    const sc = ref.current; if (!sc) return; const next = new Map(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    sc.querySelectorAll('[data-k]').forEach(el => { const y = topIn(sc, el), y0 = pos.current.get(el.dataset.k); next.set(el.dataset.k, y);
-      if (drag && !calm && y0 != null && Math.abs(y0 - y) > 1) el.animate([{ transform: `translateY(${y0 - y}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
-    pos.current = next;
-  });
-  // the pointer is followed on the window, so a row that moves to another phase (a new element) keeps the drag
-  useEffect(() => { if (!drag) return; const m = e => fns.current.move(e), u = e => fns.current.up(e);
-    addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u);
-    return () => { removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); }; }, [!!drag]);
+  const [phases, setPhases] = useState(null), [drag, setDrag] = useState(null);
   const fetchOrder = () => api(`/api/projects/${p.id}/order`).then(r => { if (!dragging.current) setPhases(r.phases.map(ph => ({ k: uid(), name: ph.name, units: ph.units }))); }).catch(e => toast(e.message));
   useEffect(() => { fetchOrder(); }, [p.id, st.tasks]);
   if (!phases) return html`<div class="wo"></div>`;
@@ -59,7 +46,7 @@ export default function OrderView({ p }) {
     const sc = ref.current, b = sc.getBoundingClientRect();
     if (e.clientY < b.top + 48) sc.scrollTop -= 14; else if (e.clientY > b.bottom - 48) sc.scrollTop += 14;
     const rows = [...sc.querySelectorAll('[data-k]')].filter(r => !drag.block.includes(r.dataset.k));
-    const py = e.clientY - b.top + sc.scrollTop, raw = rows.filter(r => topIn(sc, r) + r.offsetHeight / 2 < py).length;
+    const raw = rows.filter(r => { const x = r.getBoundingClientRect(); return x.top + x.height / 2 < e.clientY; }).length;
     const R = drag.list.filter(k => !drag.block.includes(k));
     let idx;
     if (drag.key.startsWith('p:')) {   // a phase lands between phases
@@ -70,8 +57,7 @@ export default function OrderView({ p }) {
     if (L.join() !== drag.list.join()) setDrag({ ...drag, list: L });
   };
   const up = () => { if (!drag) return; const L = drag.list; setDrag(null); dragging.current = false; if (L.join() !== flat.join()) save(unflat(L)); };
-  fns.current = { move, up };
-  const handle = (k, label) => html`<button class="icon handle" aria-label=${'Move ' + label} onPointerDown=${down(k)}>${I('menu', 16)}</button>`;
+  const handle = (k, label) => html`<button class="icon handle" aria-label=${'Move ' + label} onPointerDown=${down(k)} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>${I('menu', 16)}</button>`;
 
   const rename = async ph => { const n = await ask('Phase', ph.name); if (n?.trim()) save(phases.map(x => x === ph ? { ...x, name: n.trim() } : x)); };
   const remove = ph => { const i = phases.indexOf(ph), into = i > 0 ? i - 1 : 1; if (phases.length < 2) return;
@@ -81,35 +67,26 @@ export default function OrderView({ p }) {
   // render the (possibly reordered) list grouped by phase
   const groups = []; let n = 0;
   for (const k of list) { if (k.startsWith('p:')) groups.push({ ph: phases.find(x => x.k === k.slice(2)), units: [] }); else groups[groups.length - 1]?.units.push(+k.slice(2)); }
-  const sum = groups.map(({ ph, units }) => { const I_ = units.map(info).filter(Boolean); return { ph, n: I_.length, d: I_.filter(x => x.done).length, left: I_.reduce((a, x) => a + x.left, 0) }; });
-  const to = k => document.getElementById('wo-' + k)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  return html`<div class=${'wo' + (drag ? ' dragging' : '')} ref=${ref}><div class="wo-in">
-    <div class="wo-main">
-    ${groups.map(({ ph, units }, gi) => {
+  return html`<div class="wo" ref=${ref}>
+    ${groups.map(({ ph, units }) => {
       const I_ = units.map(info).filter(Boolean), left = I_.reduce((a, x) => a + x.left, 0);
       const f = I_.map(x => x.first).filter(Boolean), e = I_.map(x => x.end).filter(Boolean), span = f.length ? (day(Math.min(...f)) + (Math.max(...e) - Math.min(...f) > 864e5 ? ' – ' + day(Math.max(...e)) : '')) : '';
       const done = I_.length && I_.every(x => x.done);
-      return html`<section key=${ph.k} id=${'wo-' + ph.k} class=${'glass wo-ph' + (drag?.block.includes('p:' + ph.k) ? ' drag' : '') + (done ? ' done' : '')}>
-        <div class="wo-h chead" data-k=${'p:' + ph.k}>
-          <span class="tile">${done ? I('check', 15, { w: 2.4 }) : html`<span class="mono">${gi + 1}</span>`}</span>
-          <button class="wo-name eyebrow" title="Rename" onClick=${() => rename(ph)}>${ph.name}</button>
-          <span class="aside">${done ? 'Done' : [left ? dh(left) : '', span].filter(Boolean).join(' · ')}</span>
+      return html`<div class=${'wo-ph' + (drag?.block.includes('p:' + ph.k) ? ' drag' : '') + (done ? ' done' : '')}>
+        <div class="wo-h" data-k=${'p:' + ph.k} key=${'p:' + ph.k}>
+          <button class="wo-name" onClick=${() => rename(ph)}>${ph.name}</button>
+          <span class="hint">${done ? 'Done' : [left ? dh(left) : '', span].filter(Boolean).join(' · ')}</span>
+          <span class="grow"></span>
           ${!units.length && phases.length > 1 && html`<button class="icon" title="Remove" aria-label="Remove phase" onClick=${() => remove(ph)}>${I('x', 14)}</button>`}
           ${handle('p:' + ph.k, ph.name)}
         </div>
         <div class="wo-list">${I_.map(x => { n++; const k = 'u:' + x.t.id;
           return html`<div class=${'wo-u' + (drag?.key === k ? ' drag' : '') + (x.done ? ' done' : '')} data-k=${k} key=${k}>
-            <span class="wo-n mono">${x.done ? I('check', 14, { w: 2.4 }) : n}</span>
-            <span class="wo-t"><b>${x.num ? html`<span class="mono">${x.num}</span> ` : ''}${x.t.title}</b>${x.ch && html`<em>${x.ch}</em>`}</span>
-            <span class="wo-m mono">${x.done ? '' : html`<span>${dh(x.left)}</span><i class=${x.late ? 'late' : ''}>${x.first ? day(x.first) : ''}</i>`}</span>
+            <span class="wo-n">${x.done ? I('check', 14) : n}</span>
+            <span class="wo-t"><b>${x.num ? x.num + ' ' : ''}${x.t.title}</b>${x.ch && html`<em>${x.ch}</em>`}</span>
+            <span class="wo-m">${x.done ? '' : html`${dh(x.left)}${x.first ? html`<i class=${x.late ? 'late' : ''}>${day(x.first)}</i>` : ''}`}</span>
             ${handle(k, x.t.title)}</div>`; })}</div>
-      </section>`; })}
-    <button class="wo-add" onClick=${addPhase}>${I('plus', 15)}Add Phase</button>
-    </div>
-    <aside class="wo-side"><section class="glass wo-sum">
-      <div class="chead"><span class="tile">${I('list', 16)}</span><span class="eyebrow">Phases</span><span class="aside">${dh(sum.reduce((a, x) => a + x.left, 0))}</span></div>
-      ${sum.map(({ ph, n, d, left }) => html`<button class=${'wo-s' + (n && d === n ? ' done' : '')} key=${ph.k} onClick=${() => to(ph.k)}>
-        <span class="wo-sn">${ph.name}</span><span class="mono">${d} / ${n}</span><span class="bar"><i style=${{ width: (n ? 100 * d / n : 0) + '%' }}></i></span></button>`)}
-    </section></aside>
-  </div></div>`;
+      </div>`; })}
+    <button class="ghost wo-add" onClick=${addPhase}>${I('plus', 15)}Add Phase</button>
+  </div>`;
 }

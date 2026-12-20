@@ -24,12 +24,12 @@ function Panel({ close }) {
   const ask = x ? [...x.requests.map(r => ({ inv: r })), ...x.items.filter(i => i.kind === 'booking' || i.kind === 'hold')] : [];
   const info = x ? x.items.filter(i => i.kind !== 'booking' && i.kind !== 'hold') : [];
   const clashes = x?.clashes?.items || [], empty = x && !ask.length && !info.length && !clashes.length;
-  const row = (ic, title, sub, at, btns) => html`<div class="nrow"><span class="tile sm">${I(ic, 14)}</span><div class="nt"><b>${title}</b>${sub && html`<span>${sub}</span>`}${at && html`<time>${when(at)}</time>`}</div>${btns}</div>`;
+  const row = (ic, title, sub, at, btns) => html`<div class="nrow">${I(ic, 17)}<div class="nt"><b>${title}</b>${sub && html`<span>${sub}</span>`}${at && html`<time>${when(at)}</time>`}</div>${btns}</div>`;
   return html`<div class="filesbg" onClick=${close}></div><aside class="files inbox">
-    <div class="fhead"><span class="tile">${I('bell', 16)}</span><span class="eyebrow">Notifications</span>${(info.length > 0 || clashes.length > 0) && html`<button class="clearall" disabled=${busy} onClick=${() => act(() => post('/api/inbox/clear'))}>Clear All</button>`}
+    <div class="fhead"><b class="grow">Notifications</b>${(info.length > 0 || clashes.length > 0) && html`<button class="clearall" disabled=${busy} onClick=${() => act(() => post('/api/inbox/clear'))}>Clear All</button>`}
       <button class="icon" title="Close" onClick=${close}>${I('x', 16)}</button></div>
     <div class="flist">
-      ${x == null ? '' : empty ? html`<p class="empty0">Nothing new</p>` : ''}
+      ${x == null ? '' : empty ? html`<p class="hint" style="padding:8px">Nothing new</p>` : ''}
       ${ask.length > 0 && html`<div class="tday">To answer</div><div class="tgroup">${ask.map(it => it.inv
         ? row('people', `${it.inv.from_name} invites you to ${it.inv.project}`, '', it.inv.created_at, html`<div class="nbtn"><button onClick=${() => invite(it.inv, false)}>Decline</button><button class="pri" onClick=${() => invite(it.inv, true)}>Accept</button></div>`)
         : row(it.kind === 'hold' ? 'people' : 'calendar', it.title, it.body, it.at, html`<div class="nbtn"><button onClick=${() => answer(it, false)}>Decline</button><button class="pri" onClick=${() => answer(it, true)}>${it.kind === 'hold' ? 'Keep' : 'Accept'}</button></div>`))}</div>`}

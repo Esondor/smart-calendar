@@ -55,8 +55,6 @@ export async function newMenu({ at = null, end = null, project_id } = {}) {
   if (v === 'appt') newAppointment(at, end);
   if (v === 'break') blockTime(at, end);
 }
-// with reduced motion nothing lifts, springs, glides or tilts
-const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const stored = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 
@@ -92,7 +90,7 @@ export default function CalendarView() {
   const cw = size.w ? (size.w - GUT) / n : 0, rowH = size.h ? (size.h - 28) / 5 : 0;
   const span = month ? MWIN * 7 : WIN, to = addDays(from, span);
   const [plan, setPlan] = useState(null);
-  useEffect(() => { api(`/api/plan?from=${from}&to=${to}`).then(pl => { for (const p of pend.current) if (p.done) pend.current.delete(p); setPlan(pl); }).catch(e => toast(e.message)); }, [from, mode, st.plan]);
+  useEffect(() => { api(`/api/plan?from=${from}&to=${to}`).then(setPlan).catch(e => toast(e.message)); }, [from, mode, st.plan]);
   useEffect(() => { const el = sc.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, [mode]);
 
   // scroll position: slide to a day; keep the view still when the rendered window moves
@@ -284,41 +282,18 @@ export default function CalendarView() {
   const selKey = it => it.b.key + ':' + it.b.s;
   // drawn with CSS variables and a data attribute only: what the page renders (top, height, text) is never touched, so
   // nothing is left behind or put back wrong when the plan redraws during or after a drag
-  // Moving: the block is lifted and follows the pointer freely (tilting a little with its sideways speed); the drag layer
-  // shows where it was (a dashed outline), where it will land (the snapped slot with its time) and the day it lands on.
-  // Resizing stays snapped to the quarter hour. The time in the block is always the snapped one.
-  const lay = useRef(), hovT = useRef();
-  const put = (n, x, y, w, h) => { n.style.transform = `translate(${x}px,${y}px)`; n.style.width = w + 'px'; if (h != null) n.style.height = h + 'px'; };
-  const unguide = () => { const L = lay.current; if (L) [...L.children].slice(0, 3).forEach(n => delete n.dataset.on); };
-  const guides = (g, el, s, e) => {
-    const L = lay.current, col = el.parentElement; if (!L || !col?.classList.contains('daycol')) return;
-    const [dcol, home, snap] = L.children, x0 = col.offsetLeft + el.offsetLeft, y0 = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
-    put(dcol, col.offsetLeft + g.dd * g.cw, 0, col.offsetWidth);
-    put(snap, x0 + g.dd * g.cw, y0 + g.dm / 60 * hh, w, h); snap.dataset.t = `${hm(s)}–${hm(e)}`;
-    if (!home.dataset.on) { put(home, x0, y0, w, h); home.offsetWidth; [dcol, home, snap].forEach(n => n.dataset.on = 1); }   // in place first, then shown: no glide in from elsewhere
-  };
   const paint = (g, el) => {
     if (!el) return;
     const k = g.mode === 'move' ? g.dm * 60000 + g.dd * 864e5 : g.dm * 60000;
     const s = g.mode === 'end' ? g.it.s : g.it.s + k, e = g.mode === 'start' ? g.it.e : g.it.e + k;
-    const px = m => (m / 60 * hh) + 'px', free = g.mode === 'move' && g.px != null && !still();
-    el.style.setProperty('--dx', g.mode === 'move' ? (free ? g.px : g.dd * g.cw) + 'px' : '0px');
-    el.style.setProperty('--dy', g.mode === 'end' ? '0px' : free ? g.py + 'px' : px(g.dm));
-    if (g.mode === 'move') { el.style.removeProperty('--dh'); el.style.setProperty('--rot', (free ? g.rot || 0 : 0) + 'deg'); el.classList.add('lift'); }
-    else el.style.setProperty('--dh', (g.h0 + (g.mode === 'end' ? 1 : -1) * g.dm / 60 * hh) + 'px');
+    const px = m => (m / 60 * hh) + 'px';
+    el.style.setProperty('--dx', g.mode === 'move' ? g.dd * g.cw + 'px' : '0px');
+    el.style.setProperty('--dy', g.mode === 'end' ? '0px' : px(g.dm));
+    if (g.mode === 'move') el.style.removeProperty('--dh'); else el.style.setProperty('--dh', (g.h0 + (g.mode === 'end' ? 1 : -1) * g.dm / 60 * hh) + 'px');
     el.classList.add('drag');
     const em = el.querySelector('.em'); if (em) em.dataset.t = `${hm(s)}–${hm(e)}`;
-    if (g.mode === 'move') guides(g, el, s, e);
   };
-  const unpaint = el => { unguide(); if (!el) return; ['--dx', '--dy', '--dh', '--rot'].forEach(v => el.style.removeProperty(v)); el.classList.remove('drag', 'lift', 'land'); const em = el.querySelector('.em'); if (em) delete em.dataset.t; };
-  // let go: the lifted block springs from the pointer into its slot (or back home), then it is saved
-  const land = (g, el, home) => new Promise(r => {
-    unguide();
-    if (!el || g.mode !== 'move' || !g.moved || still()) return r();
-    el.classList.remove('lift'); el.classList.add('land');
-    el.style.setProperty('--dx', (home ? 0 : g.dd * g.cw) + 'px'); el.style.setProperty('--dy', (home ? 0 : g.dm / 60 * hh) + 'px'); el.style.setProperty('--rot', '0deg');
-    setTimeout(() => { el.classList.remove('land'); r(); }, 230);
-  });
+  const unpaint = el => { if (!el) return; ['--dx', '--dy', '--dh'].forEach(v => el.style.removeProperty(v)); el.classList.remove('drag'); const em = el.querySelector('.em'); if (em) delete em.dataset.t; };
   const elOf = g => g.el?.isConnected ? g.el : (g.el = document.querySelector(`.ev[data-k="${CSS.escape(g.k)}"]`));
   useLayoutEffect(() => { const g = drag.current; if (g?.moved) paint(g, elOf(g)); });
   const listen = on => ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => (on ? addEventListener : removeEventListener)(t, [onMove, onUp, onCancel][i]));
@@ -336,7 +311,7 @@ export default function CalendarView() {
     }
     listen(true);
   };
-  function onCancel() { listen(false); const g = drag.current; drag.current = null; if (g?.el) { const el = elOf(g); land(g, el, true).then(() => unpaint(el)); } }
+  function onCancel() { listen(false); const g = drag.current; drag.current = null; if (g?.el) unpaint(elOf(g)); }
   function onMove(e) {
     const g = drag.current; if (!g) return;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
@@ -347,11 +322,7 @@ export default function CalendarView() {
     g.dm = Math.round(dy / hh * 4) * 15; g.dd = g.mode === 'move' ? Math.round(dx / g.cw) : 0;
     if (g.mode === 'end') g.dm = Math.max(g.dm, 15 - len);
     if (g.mode === 'start') g.dm = Math.min(g.dm, len - 15);
-    // the pointer itself (the lifted block follows it) and its sideways speed, for the tilt; upright again once it rests
-    const t = e.timeStamp, v = g.lt != null && t > g.lt ? (dx - g.px) / (t - g.lt) : 0;
-    g.vx = (g.vx || 0) * .6 + v * .4; g.rot = Math.max(-5, Math.min(5, g.vx * 6)); g.px = dx; g.py = dy; g.lt = t;
     paint(g, elOf(g));
-    clearTimeout(g.rt); g.rt = setTimeout(() => { if (drag.current !== g) return; g.vx = g.rot = 0; elOf(g)?.style.setProperty('--rot', '0deg'); }, 80);
   }
   // save a block's new place: after a short pause, one at a time, the latest place wins
   const flush = async p => {
@@ -363,8 +334,7 @@ export default function CalendarView() {
     p.busy = false;
     if (p.ver !== ver) { if (!p.t) flush(p); return; }
     await load(['plan', 'tasks']);
-    // kept until the calendar's own plan has come back with it (else it showed at its old place for a moment)
-    if (p.ver === ver && !p.busy && !p.t) { p.done = true; setTimeout(() => { if (p.done && pend.current.delete(p)) redraw(x => x + 1); }, 5000); }
+    if (p.ver === ver && !p.busy && !p.t) { pend.current.delete(p); redraw(x => x + 1); }
   };
   const place = (it, s, e) => {
     const srv = it.b.srv ?? it.b.s;
@@ -372,7 +342,7 @@ export default function CalendarView() {
       remember(async () => { await post(`/api/tasks/${task}/pin`, { period, oldStart: s, s: s0, e: e0 }); if (!was) await post(`/api/tasks/${task}/auto`, { period }); }); }
     let p = pendFor({ key: it.b.key, s: srv });
     if (!p) pend.current.add(p = { key: it.b.key, task: it.u.taskId, period: it.u.period || 0, starts: new Set([srv]), srv, ver: 0 });
-    p.s = s; p.e = e; p.ver++; p.done = false;
+    p.s = s; p.e = e; p.ver++;
     setSel(it.b.key + ':' + s); redraw(x => x + 1);
     clearTimeout(p.t); p.t = setTimeout(() => flush(p), 600);
   };
@@ -385,8 +355,7 @@ export default function CalendarView() {
     if (!g.moved && !g.was) { unpaint(el); return setSel(selKey(g.it)); }   // a mouse click on something not selected: select it
     if (!g.moved) { unpaint(el); setSel(null); return isEv ? eventSheet(g.it.ev) : isBusy ? busySheet(g.it.bu) : isLog ? openTask(g.it.task) : blockSheet(g.it); }
     const k = g.mode === 'move' ? g.dm * 60000 + g.dd * 864e5 : g.dm * 60000;
-    if (!k) { await land(g, el, true); return unpaint(el); }
-    await land(g, el);
+    if (!k) return unpaint(el);
     const s = g.mode === 'end' ? g.it.s : g.it.s + k, e = g.mode === 'start' ? g.it.e : g.it.e + k;
     if (isEv) {
       const ev = g.it.ev;
@@ -436,7 +405,7 @@ export default function CalendarView() {
   useEffect(() => {
     const down = e => {
       const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-      if (typing || document.querySelector('.modalbg .modal')) return;
+      if (typing || document.querySelector('.modal')) return;
       const K = keys.current;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); K.undo(); return; }
       if ((e.key === 'Backspace' || e.key === 'Delete') && K.sel) { const it = K.get(K.sel); if (it) { e.preventDefault(); K.removeSel(it); } return; }
@@ -489,59 +458,28 @@ export default function CalendarView() {
     newMenu({ at: ms });
   };
 
-  // after the plan is reloaded, the blocks the planner moved glide to their new places and new ones fade in (a block is
-  // known by its task and part, not by its time); not on the first drawing, nor when the days shown changed
-  const flip = useRef({ geo: '', plan: null, pos: new Map() });
-  useLayoutEffect(() => {
-    const T = track.current, F = flip.current, geo = [from, mode, n, hh, cw, collapse].join();
-    if (month || !T?.isConnected) { F.pos = new Map(); F.plan = null; return; }
-    const pos = new Map();
-    for (const el of T.querySelectorAll('.ev.block[data-f]')) pos.set(el.dataset.f, [el.parentElement.offsetLeft + el.offsetLeft, el.offsetTop, el]);
-    if (F.plan && plan && F.plan !== plan && F.geo === geo && F.pos.size && !drag.current && !still())
-      for (const [f, [x, y, el]] of pos) {
-        const p = F.pos.get(f);
-        if (!p) { el.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }); continue; }
-        const dx = p[0] - x, dy = p[1] - y;
-        if (Math.abs(dx) > .5 || Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.34,1.22,.5,1)' });
-      }
-    F.pos = pos; F.geo = geo; F.plan = plan;
-  });
-  // with a mouse over an empty spot: a line at the quarter hour a click would start, its time in the hours column
-  const hover = e => {
-    const n = lay.current?.children[3], t = hovT.current; if (!n) return;
-    const col = e.target, on = e.pointerType === 'mouse' && !e.buttons && !drag.current && col.classList?.contains('daycol');
-    if (!on) { if (n.dataset.on) { delete n.dataset.on; if (t) delete t.dataset.on; } return; }
-    const q = Math.max(0, Math.floor((e.clientY - col.getBoundingClientRect().top) / hh * 4) / 4), y = q * hh;
-    put(n, col.offsetLeft, y, col.offsetWidth); n.dataset.on = 1;
-    if (t) { t.style.transform = `translateY(${y}px)`; t.dataset.t = `${String(Math.floor(q + H0)).padStart(2, '0')}:${String(Math.round(q % 1 * 60)).padStart(2, '0')}`; t.dataset.on = 1; }
-  };
-  const unhover = () => { const n = lay.current?.children[3]; if (n) delete n.dataset.on; if (hovT.current) delete hovT.current.dataset.on; };
-
   const nowMs = Date.now(), t0 = startOfDay(nowMs);
   const lastVis = addDays(focus, n - 1);
   const title = month ? `${MONTHS[new Date(focus).getMonth()]} ${new Date(focus).getFullYear()}` : n === 1 ? `${DN[new Date(focus).getDay()]} ${SH(focus)}` : `${SH(focus)} – ${SH(lastVis)}`;
   const wk = isoWeek(focus) + (!month && isoWeek(lastVis) !== isoWeek(focus) ? '–' + isoWeek(lastVis) : '');
   const days = Array.from({ length: span }, (_, i) => addDays(from, i));
 
-  // short blocks: title and time on one line, the shortest smaller
-  const sz = h => h < 22 ? ' s1' : h < 34 ? ' s2' : '';
-  const dur = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}` : `${m}m`; };
   const renderCol = d0 => { const { out, mini } = dayItems(d0);
     return html`<div class=${'daycol' + (d0 === t0 ? ' today' : '')} key=${d0} onPointerDown=${e => createDown(e, d0)} onClick=${e => clickEmpty(e, d0)}>
       ${ghost && ghost.d0 === d0 && html`<div class="ev ghost" style=${{ top: top(ghost.s) + 'px', height: (ghost.e - ghost.s) / 3600e3 * hh - 2 + 'px' }}><span class="em">${hm(ghost.s)}–${hm(ghost.e)}</span></div>`}
       ${out.map(x => {
-        const style = { top: top(x.s) + 'px', height: Math.max(14, (x.e - x.s) / 3600e3 * hh - 2) + 'px' }, z = sz((x.e - x.s) / 3600e3 * hh - 2);
+        const style = { top: top(x.s) + 'px', height: Math.max(14, (x.e - x.s) / 3600e3 * hh - 2) + 'px' };
         if (x.lanes > 1) { style.left = `calc(${100 * x.lane / x.lanes}% + 2px)`; style.width = `calc(${100 / x.lanes}% - 4px)`; style.right = 'auto'; }
         if (x.kind === 'past') { const it = x.id && { kind: 'log', id: x.id, task: x.task, s: x.s1, e: x.e1, b: { key: 'w' + x.id, s: x.s1 } };   // a logged session: drag it or its edges to correct it
-          return html`<div class=${'ev past' + z + (x.done ? ' dn' : '') + (it && sel === selKey(it) ? ' sel' : '')} style=${{ ...style, '--c': x.c || 'var(--done)' }} title=${`${x.t}${x.p ? '\n' + x.p : ''}\n${x.tick ? 'Done ' + hm(x.e1) : hm(x.s1) + '–' + hm(x.e1)}`}
+          return html`<div class=${'ev past' + (x.done ? ' dn' : '') + (it && sel === selKey(it) ? ' sel' : '')} style=${{ ...style, '--c': x.c || 'var(--done)' }} title=${`${x.t}${x.p ? '\n' + x.p : ''}\n${x.tick ? 'Done ' + hm(x.e1) : hm(x.s1) + '–' + hm(x.e1)}`}
             data-k=${it ? reg(it) : null} onPointerDown=${it ? e => onDown(e, it) : null} onClick=${!it && x.task ? () => openTask(x.task) : null}>
           <span class="et"><span class="kind">${I('check', 12)}</span>${x.research ? 'Research · ' : ''}${x.t}</span><span class="em">${x.tick ? 'Done ' + hm(x.e1) : `${hm(x.s1)}–${hm(x.e1)}`}${n === 1 && x.p ? ' · ' + x.p : ''}</span>${it && html`<div class="rs rs-top"></div><div class="rs"></div>`}</div>`; }
         if (x.kind === 'block') { const cur = plan.active && plan.active.task_id === x.u.taskId, fit = Math.floor(((x.e - x.s) / 3600e3 * hh - 44) / 16), pts = n === 1 && fit > 0 ? partPoints(x.u.points, x.b.part, x.b.parts).slice(0, fit) : [];   // only as many points as fit
           // a task in its priority's color; an appointment in its calendar's, the priority at its edge; an ordered project
           // (a thesis, worked through in its order) in its own color, as its calendar
           const ap = isAppt(x.u.meta), own = x.u.ordered, pc = priColor(x.u.pri ?? x.u.priority);
-          return html`<div class=${'ev block' + z + (x.b.pinned ? ' pinned' : '') + (x.u.late ? ' late' : '') + (cur ? ' cur' : '') + (sel === selKey(x) ? ' sel' : '')} style=${{ ...style, '--c': ap || own ? x.u.p_color : pc, ...(ap ? { '--e': pc } : {}) }}
-            data-k=${reg(x)} data-f=${x.b.key + ':' + (x.b.part || 1)} onPointerDown=${e => onDown(e, x)} title=${`${x.u.title}\n${x.u.p_name}${x.u.late ? '\nAfter deadline' : ''}${own ? '' : `\nPriority ${['ASAP', 'High', 'Medium', 'Low'][Math.round(x.u.pri ?? x.u.priority)]}`}`}>
+          return html`<div class=${'ev block' + (x.b.pinned ? ' pinned' : '') + (x.u.late ? ' late' : '') + (cur ? ' cur' : '') + (sel === selKey(x) ? ' sel' : '')} style=${{ ...style, background: ap || own ? x.u.p_color : pc, ...(ap ? { borderLeft: `4px solid ${pc}` } : {}) }}
+            data-k=${reg(x)} onPointerDown=${e => onDown(e, x)} title=${`${x.u.title}\n${x.u.p_name}${x.u.late ? '\nAfter deadline' : ''}${own ? '' : `\nPriority ${['ASAP', 'High', 'Medium', 'Low'][Math.round(x.u.pri ?? x.u.priority)]}`}`}>
             <span class="et">${x.u.late ? html`<span class="kind" title="At risk: after its due date">${I('warn', 12)}</span>` : isAppt(x.u.meta) ? html`<span class="kind">${I('flex', 12)}</span>` : ''}${x.u.title}</span><span class="em">${hm(x.s)}–${hm(x.e)}${x.b.parts > 1 ? ` · ${x.b.part}/${x.b.parts}` : ''}${n === 1 && x.u.p_name ? ' · ' + x.u.p_name : ''}</span>
             <div class="rs rs-top"></div>${pts.length > 0 && html`<ul class="epts">${pts.map(p => html`<li>${p.t}</li>`)}</ul>`}<div class="rs"></div></div>`; }
         if (x.kind === 'event') {
@@ -550,13 +488,13 @@ export default function CalendarView() {
           return html`
             ${x.s < x.s0 && html`<div class="ev buf b" style=${{ ...part(x.s, x.s0), ...bc }} onClick=${open} title=${ev.travel?.there ? `${dh(ev.travel.min)} by ${ev.travel.mode}${ev.travel.live ? ` · traffic ${hm(ev.travel.live)}` : ''}` : dh(ev.before) + ' before'}>${(x.s0 - x.s) / 3600e3 * hh > 14 ? html`${ev.travel?.there ? html`<span class="way">${I(ev.travel.mode, 11)}</span>` : ''}${dh(ev.before)}` : ''}</div>`}
             ${(() => { const it = { kind: 'event', ev, s: ev.start, e: ev.end, b: { key: 'e' + ev.id, s: ev.start } };
-              return html`<div class=${'ev busy' + sz((x.e0 - x.s0) / 3600e3 * hh - 2) + (x.free ? ' free' : '') + (ev.before || ev.after ? ' hasb' : '') + (sel === selKey(it) ? ' sel' : '')} style=${{ ...part(x.s0, x.e0), ...bc, '--c': x.color || 'var(--faint)' }} title=${`${x.t}\n${x.cal}`}
+              return html`<div class=${'ev busy' + (x.free ? ' free' : '') + (ev.before || ev.after ? ' hasb' : '') + (sel === selKey(it) ? ' sel' : '')} style=${{ ...part(x.s0, x.e0), ...bc, ...(x.color && !x.free ? { borderLeft: `3px solid ${x.color}` } : {}) }} title=${`${x.t}\n${x.cal}`}
                 data-k=${reg(it)} onPointerDown=${e => onDown(e, it)}>
                 <span class="et"><span class="kind">${I(ev.done ? 'check' : 'pin', 12)}</span>${x.t}<${AlsoDots} ev=${ev}/></span><span class="em">${hm(ev.start)}–${hm(ev.end)} · ${x.cal}</span>${ev.editable && html`<div class="rs rs-top"></div><div class="rs"></div>`}</div>`; })()}
             ${x.e > x.e0 && html`<div class="ev buf a" style=${{ ...part(x.e0, x.e), ...bc }} onClick=${open} title=${ev.travel?.home ? `Home: ${dh(ev.travel.min)} by ${ev.travel.mode}` : dh(ev.after) + ' after'}>${(x.e - x.e0) / 3600e3 * hh > 14 ? html`${ev.travel?.home ? html`<span class="way">${I(ev.travel.mode, 11)}</span>` : ''}${dh(ev.after)}` : ''}</div>`}`;
         }
         const bu = x.busy, it = { kind: 'busy', bu, s: bu.s, e: bu.e, t: x.t, b: { key: bu.id ? 'a' + bu.id : 'f' + bu.bid, s: bu.s } }, edit = !!(bu.id || bu.fixedId);
-        return html`<div class=${'ev ' + x.kind + z + (edit ? ' rm' : '') + (sel === selKey(it) ? ' sel' : '')} style=${style} title=${x.t}
+        return html`<div class=${'ev ' + x.kind + (edit ? ' rm' : '') + (sel === selKey(it) ? ' sel' : '')} style=${style} title=${x.t}
           data-k=${edit ? reg(it) : selKey(it)} onPointerDown=${edit ? e => onDown(e, it) : null}>
           <span class="et">${x.t}</span><span class="em">${hm(x.s)}–${hm(x.e)}</span>${edit && html`<div class="rs rs-top"></div><div class="rs"></div>`}</div>`;
       })}
@@ -564,42 +502,38 @@ export default function CalendarView() {
       ${d0 === t0 && html`<div class="nowl" style=${{ top: top(nowMs) + 'px' }}></div>`}
     </div>`; };
 
-  const fm = new Date(focus), eyebrow = month ? String(fm.getFullYear()) : `${MONTHS[fm.getMonth()]} ${fm.getFullYear()} · W${wk}`;
-  const ttl = month ? MONTHS[fm.getMonth()] : title, nowH = (nowMs - t0) / 3600e3, nowIn = t0 >= focus && t0 < addDays(focus, n);   // the time in the hours column while today is in view
   return html`<div class="cal" style=${{ '--hh': hh + 'px', '--cw': cw + 'px', '--gut': GUT + 'px', '--rowh': rowH + 'px' }}>
-    <div class="ptools">
-      <div class="ctitle"><span class="eyebrow">${eyebrow}</span><b key=${ttl}>${ttl}</b></div>
-      <${SwitchN} opts=${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} value=${mode} set=${switchMode} cls="cmode"/>
+    <div class="ptools" style="padding-bottom:8px">
+      <b style="font-size:17px;min-width:150px">${title}</b>
+      <${SwitchN} opts=${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} value=${mode} set=${switchMode}/>
       <span class="grow"></span>
-      <div class="calnav"><button class="icon" title="Previous" aria-label="Previous" onClick=${() => step(-1)}>${I('left')}</button><button class="tdy" onClick=${today}>Today</button><button class="icon" title="Next" aria-label="Next" onClick=${() => step(1)}>${I('right')}</button></div>
+      <button class="icon calnav" title="Previous" onClick=${() => step(-1)}>${I('left')}</button>
+      <button onClick=${today}>Today</button>
+      <button class="icon calnav" title="Next" onClick=${() => step(1)}>${I('right')}</button>
       <button class="icon" title="Booking Links" aria-label="Booking links" onClick=${bookingSheet}>${I('share', 18)}</button>
       <button class=${'icon' + (collapse ? '' : ' on')} title=${collapse ? 'Show non-blocking events' : 'Minimise non-blocking events'} onClick=${toggleCollapse}>${I(collapse ? 'eyeoff' : 'eye', 18)}</button>
     </div>
-    <div class="cbox glass">
     ${month ? html`
-      ${mobile && html`<div class="mtitle">${MONTHS[fm.getMonth()]} <span>${fm.getFullYear()}</span></div>`}
+      ${mobile && html`<div class="mtitle">${MONTHS[new Date(focus).getMonth()]} <span>${new Date(focus).getFullYear()}</span></div>`}
       <div class="mscroll" ref=${sc} onScroll=${onScroll} key="m">
         <div class="mhead"><div></div>${[1, 2, 3, 4, 5, 6, 0].map(d => html`<div>${mobile ? DN[d].charAt(0) : DN[d]}</div>`)}</div>
-        ${rowH > 0 && Array.from({ length: MWIN }, (_, w) => html`<${MonthRow} key=${addDays(from, w * 7)} w0=${addDays(from, w * 7)} plan=${plan} focusM=${fm.getMonth()} openDay=${openDay} mobile=${mobile} collapse=${collapse}/>`)}
+        ${rowH > 0 && Array.from({ length: MWIN }, (_, w) => html`<${MonthRow} key=${addDays(from, w * 7)} w0=${addDays(from, w * 7)} plan=${plan} focusM=${new Date(focus).getMonth()} openDay=${openDay} mobile=${mobile} collapse=${collapse}/>`)}
       </div>` : html`
-      <div class="cscroll" ref=${sc} onScroll=${onScroll} onPointerMove=${hover} onPointerLeave=${unhover} onPointerDown=${unhover} key=${'d' + n}>
+      <div class="cscroll" ref=${sc} onScroll=${onScroll} key=${'d' + n}>
         ${cw > 0 && html`<div class="ctrack" ref=${track} style=${{ width: GUT + span * cw + 'px' }}>
           <div class="ctop">
-            <div class="crow dhead"><div class="corner wk">W${wk}</div>${days.map(d => { const m = plan ? plan.blocks.filter(b => b.s >= d && b.s < addDays(d, 1)).reduce((a, b) => a + (b.e - b.s) / 60000, 0) : 0, dt = new Date(d);
-              return html`<div class=${'dh' + (d === t0 ? ' today' : '') + (d < t0 ? ' was' : '') + (dt.getDay() % 6 === 0 ? ' we' : '')} key=${d}><span class="wd">${DN[dt.getDay()]}</span><b>${dt.getDate()}</b><span class="stat">${m ? dur(m) : ''}</span></div>`; })}</div>
+            <div class="crow chead"><div class="corner wk">W${wk}</div>${days.map(d => { const m = plan ? plan.blocks.filter(b => b.s >= d && b.s < addDays(d, 1)).reduce((a, b) => a + (b.e - b.s) / 60000, 0) : 0;
+              return html`<div class=${'dh' + (d === t0 ? ' today' : '')} key=${d}>${DN[new Date(d).getDay()]} <b>${new Date(d).getDate()}</b><div class="stat">${m ? dh(m) : ''}</div></div>`; })}</div>
             <div class="crow callday"><div class="corner"></div>${days.map(d => html`<div class="adcell" key=${d}>${dayItems(d).allDay.map(x => collapse && x.free
               ? html`<div class="ev admini" style=${{ '--c': x.color || 'var(--faint)' }} title=${x.t} onClick=${() => eventSheet(x.ev)}></div>`
-              : html`<div class=${'ev busy' + (x.free ? ' free' : '')} style=${{ '--c': x.color || 'var(--faint)' }} title=${x.cal} onClick=${() => eventSheet(x.ev)}>${x.t}</div>`)}</div>`)}</div>
+              : html`<div class=${'ev busy' + (x.free ? ' free' : '')} title=${x.cal} onClick=${() => eventSheet(x.ev)}>${x.t}</div>`)}</div>`)}</div>
           </div>
           <div class="crow cbody" style=${{ height: (H1 - H0) * hh + 'px' }}>
-            <div class="corner hours">${Array.from({ length: H1 - H0 }, (_, i) => html`<div class=${nowIn && Math.abs(H0 + i - nowH) * hh < 18 ? 'nr' : null}>${i ? String(H0 + i).padStart(2, '0') + ':00' : ''}</div>`)}
-              ${nowIn && html`<i class="nowt" style=${{ top: top(nowMs) + 'px' }}>${hm(nowMs)}</i>`}<i class="hovt" ref=${hovT}></i></div>
+            <div class="corner hours">${Array.from({ length: H1 - H0 }, (_, i) => html`<div>${i ? String(H0 + i).padStart(2, '0') + ':00' : ''}</div>`)}</div>
             ${days.map(renderCol)}
-            <div class="dlayer" ref=${lay} aria-hidden="true"><i class="dcol"></i><i class="dhome"></i><i class="dsnap"></i><i class="hovl"></i></div>
           </div>
         </div>`}
       </div>`}
-    </div>
     <${Legend} plan=${plan}/>
   </div>`;
 }

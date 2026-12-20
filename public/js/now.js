@@ -1,7 +1,6 @@
 import { html, useState, useEffect, S, api, post, patch, load, toast, undoToast, deleteTask, openModal, askMinutes, startOfDay, addDays, hm, minsOf, dayLabel, DN, SH, dh, clock, n24, isoDate, fromIso, when, placeText, isAppt, priColor, People, peopleOf, pickPeople, projectById, Checklist } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
-import { Count } from './ui.js';
 import { openEventSheet, finishEvent, ClashCard, AlsoDots, DateTime, atTime } from './eventsheet.js';
 
 export const keyParts = k => { const [t, p] = String(k).split('@'); return { task: +t, period: p == null ? 0 : +p }; };
@@ -51,39 +50,27 @@ function context(u) {
 function ApptCard({ ev, lab, next }) {
   const tr = ev.track, on = !!tr?.since, used = (tr?.spent || 0) + (on ? (Date.now() - tr.since) / 60000 : 0), planned = Math.max(1, (ev.end - ev.start) / 60000);
   const act = async (fn, msg) => { try { await fn(); await load(['plan']); if (msg) toast(msg); } catch (e) { toast(e.message); } };
-  const bs = [ev.join && html`<a class="join" href=${ev.join} target="_blank" rel="noopener">Join</a>`,
-    !next && (on ? html`<button onClick=${() => act(() => post(`/api/events/${ev.id}/pause`))}>${I('pause', 16, { w: 2.4 })}Pause</button>`
-      : html`<button class="go" onClick=${() => act(() => post(`/api/events/${ev.id}/start`))}>${I('play', 16, { w: 2 })}${tr ? 'Resume' : 'Start'}</button>`),
-    !next && html`<button class="ok" onClick=${e => { e.stopPropagation(); finishEvent(ev, 'now'); }}>${I('check', 16, { w: 2.4 })}Done</button>`].filter(Boolean);
-  return html`<div class=${'focus glass appt' + (next ? ' next' : ' hi')} onClick=${e => { if (!e.target.closest('a, button')) openEventSheet(ev); }}>
-    <${Head} icon="pin" live=${!next}>${on ? 'In progress · until ' + hm(ev.end) : lab}<//>
+  return html`<div class=${'focus appt' + (next ? ' next' : '')} onClick=${e => { if (!e.target.closest('a, button')) openEventSheet(ev); }}>
+    <div class=${'lab' + (next ? '' : ' live')}>${on ? 'In progress · until ' + hm(ev.end) : lab}</div>
     <div class="ft">${ev.title} <${AlsoDots} ev=${ev}/></div>
     <div class="ctx">${hm(ev.start)}–${hm(ev.end)}${placeText(ev.location) ? ' · ' + placeText(ev.location) : ''} · ${ev.cal}${ev.travel?.there && ev.before && ev.start > Date.now() ? html` · <span class="way" title=${`${dh(ev.travel.min)} by ${ev.travel.mode}`}>${I(ev.travel.mode, 12)}${hm(ev.start - ev.before * 60000)}</span>` : ''}</div>
-    ${!next && tr && html`<${Timer} used=${used} planned=${planned}/>`}
-    ${bs.length ? html`<${Btns}>${bs}<//>` : ''}</div>`;
+    ${!next && tr && html`<div class="timer"><span class="clk">${clock(used)}</span><span class="of">of ${dh(planned)}</span><div class="bar"><i style=${{ width: Math.min(100, 100 * used / planned) + '%' }}></i></div></div>`}
+    ${(ev.join || !next) && html`<div class="btns">${ev.join && html`<a class="join" href=${ev.join} target="_blank" rel="noopener">Join</a>`}
+      ${!next && (on ? html`<button onClick=${() => act(() => post(`/api/events/${ev.id}/pause`))}>${I('pause', 16, { w: 2.4 })}Pause</button>`
+        : html`<button class="go" onClick=${() => act(() => post(`/api/events/${ev.id}/start`))}>${I('play', 16, { w: 2 })}${tr ? 'Resume' : 'Start'}</button>`)}
+      ${!next && html`<button class="ok" onClick=${e => { e.stopPropagation(); finishEvent(ev, 'now'); }}>${I('check', 16, { w: 2.4 })}Done</button>`}</div>`}</div>`;
 }
-// a focus card's head: the icon in its tile, the state in mono capitals (a steady dot when something runs)
-const Head = ({ icon, live, children }) => html`<div class="chead"><span class="tile">${I(icon, 16, { w: 2 })}</span><span class=${'eyebrow lab' + (live ? ' live' : '')}>${children}</span></div>`;
-// time used of the time planned: the minutes count up in the display face, the bar grows below
-const Timer = ({ used, planned }) => html`<div class="timer"><span class="clk num"><${Count} v=${Math.floor(used)} f=${clock}/></span><span class="of">of ${dh(planned)}</span>
-  <div class="bar"><i style=${{ width: Math.min(100, 100 * used / planned) + '%' }}></i></div></div>`;
-// the buttons of a card in even rows: their number picks the grid (now.css), so a wrapped row never leaves one alone
-const Btns = ({ children }) => { const k = [children].flat(4).filter(Boolean); return html`<div class="btns" data-n=${k.length} style=${{ '--n': k.length }}>${k}</div>`; };
 export function FocusCard({ plan, big = true }) {
   useTick(10000);
   const u0 = currentUnit(plan), nowMs = Date.now();
   const appts = (plan.events || []).filter(e => e.blocks && !e.hidden && !e.all_day && e.end - e.start < 864e5 && e.end > nowMs).sort((a, b) => a.start - b.start);
   const curAppt = appts.find(e => e.start <= nowMs), nextAppt = appts.find(e => e.start > nowMs && e.start < nowMs + 864e5);
   const taskRuns = u0 && running(plan, u0);
-  const next = (lab, u, ctx, btns) => html`<div class="focus glass next"><${Head} icon="forward">${lab}<//>
-    ${ctx?.text && html`<div class="ctx">${ctx.text}</div>`}
-    <div class="ft" onClick=${() => openTask(u.taskId)}>${ctx?.num ? html`<span class="n">${ctx.num} </span>` : ''}${u.title}</div>${btns || ''}</div>`;
-  const free = until => html`<div class="focus glass idle"><${Head} icon="sun">Now<//><div class="ft num">Free</div><div class="ctx">Until ${when(until)}</div></div>`;
-  if (curAppt && !taskRuns) return html`<${ApptCard} ev=${curAppt} lab=${'Now · until ' + hm(curAppt.end)}/>${u0 && next('Then · ' + (u0.first ? when(u0.first) : ''), u0)}`;
+  if (curAppt && !taskRuns) return html`<${ApptCard} ev=${curAppt} lab=${'Now · until ' + hm(curAppt.end)}/>${u0 && html`<div class="focus next"><div class="lab">Then · ${u0.first ? when(u0.first) : ''}</div><div class="ft" onClick=${() => openTask(u0.taskId)}>${u0.title}</div></div>`}`;
   if (nextAppt && !taskRuns && (!u0 || !u0.first || nextAppt.start < u0.first))
-    return html`${free(nextAppt.start)}<${ApptCard} ev=${nextAppt} lab=${'Next · ' + when(nextAppt.start)} next/>`;
+    return html`<div class="focus idle"><div class="lab">Now</div><div class="ft">Free</div><div class="ctx">Until ${when(nextAppt.start)}</div></div><${ApptCard} ev=${nextAppt} lab=${'Next · ' + when(nextAppt.start)} next/>`;
   const u = u0;
-  if (!u) return html`<div class="focus glass idle"><${Head} icon="check">Now<//><div class="ft num">Nothing planned</div></div>`;
+  if (!u) return html`<div class="focus idle"><div class="ft">Nothing planned</div></div>`;
   const run = running(plan, u), rs = run && plan.active.mode === 'r', used = usedMin(plan, u), planned = Math.max(u.duration || 0, 1);
   const pz = !run && pausedOn(plan, u);
   const startsLater = !run && !pz && u.first && u.first > Date.now() + 60000;
@@ -94,18 +81,24 @@ export function FocusCard({ plan, big = true }) {
   const act = async (fn, msg) => { try { await fn(); await load(['plan', 'tasks']); if (msg) toast(msg); } catch (e) { toast(e.message); } };
   const p = { task: u.taskId, period: u.period || 0 };
   // nothing right now: the free time is what matters; the next task follows, smaller
-  if (startsLater) return html`${free(u.first)}${next('Next · ' + when(u.first), u, ctx, html`<${Btns}>
-    <button onClick=${() => act(() => post('/api/timer/start', p))}>${I('play', 16, { w: 2 })}Start Now</button><button onClick=${() => moveDialog(u)}>Postpone</button><//>`)}`;
-  return html`<div class=${'focus glass hi' + (run ? ' run' : '')}>
-    <${Head} icon=${rs ? 'book' : pz ? 'pause' : 'now'} live=${run}>${rs ? 'Research' + (plan.active.note ? ' · ' + plan.active.note : '') : run ? 'In progress' + (plan.active.until ? ' · until ' + hm(plan.active.until) : '') : pz ? 'Paused · ' + hm(plan.paused.at) : 'Up now'}<//>
+  if (startsLater) return html`
+    <div class="focus idle"><div class="lab">Now</div><div class="ft">Free</div><div class="ctx">Until ${when(u.first)}</div></div>
+    <div class="focus next">
+      <div class="lab">Next · ${when(u.first)}</div>
+      ${ctx.text && html`<div class="ctx">${ctx.text}</div>`}
+      <div class="ft" onClick=${() => openTask(u.taskId)}>${ctx.num ? html`<span style="color:var(--muted)">${ctx.num} </span>` : ''}${u.title}</div>
+      <div class="btns"><button onClick=${() => act(() => post('/api/timer/start', p))}>${I('play', 16, { w: 2 })}Start Now</button><button onClick=${() => moveDialog(u)}>Postpone</button></div>
+    </div>`;
+  return html`<div class="focus">
+    <div class=${'lab' + (run ? ' live' : '')}>${rs ? 'Research' + (plan.active.note ? ' · ' + plan.active.note : '') : run ? 'In progress' + (plan.active.until ? ' · until ' + hm(plan.active.until) : '') : pz ? 'Paused · ' + hm(plan.paused.at) : startsLater ? 'Next · ' + when(u.first) : 'Up now'}</div>
     ${ctx.text && html`<div class="ctx">${ctx.text}</div>`}
-    <div class="ft" onClick=${() => openTask(u.taskId)}>${ctx.num ? html`<span class="n">${ctx.num} </span>` : ''}${u.title}</div>
+    <div class="ft" onClick=${() => openTask(u.taskId)}>${ctx.num ? html`<span style="color:var(--muted)">${ctx.num} </span>` : ''}${u.title}</div>
     ${big ? html`<${PointList} u=${u} big/>` : (u.points?.length ? html`<div class="hint">${u.points.filter(x => x.done).length} of ${u.points.length}</div>` : '')}
     ${big && u.notes && html`<div class="notes">${u.notes.slice(0, 600)}</div>`}
     ${big && ctx.warn && html`<div class="w">${I('warn', 15)}${ctx.warn}</div>`}
     ${u.late && html`<div class="w late">${I('warn', 15)}Misses its deadline</div>`}
-    <${Timer} used=${used} planned=${planned}/>
-    <${Btns}>
+    <div class="timer"><span class="clk">${clock(used)}</span><span class="of">of ${dh(planned)}</span><div class="bar"><i style=${{ width: Math.min(100, 100 * used / planned) + '%' }}></i></div></div>
+    <div class="btns">
       ${run && !rs ? html`<button onClick=${() => act(() => post('/api/timer/stop'))}>${I('pause', 16, { w: 2.4 })}Pause</button>` : html`<button class="go" onClick=${() => act(() => post('/api/timer/start', p))}>${I('play', 16, { w: 2 })}${rs || pz ? 'Resume' : 'Start'}</button>`}
       ${pz && html`<button onClick=${() => act(() => post('/api/timer/drop'))}>Stop</button>`}
       ${!run && late && html`<button onClick=${() => act(() => post('/api/timer/start', { ...p, planned: true }))}>${I('play', 16, { w: 2 })}Start from ${hm(late.s)}</button>`}
@@ -113,7 +106,7 @@ export function FocusCard({ plan, big = true }) {
       <button class="ok" onClick=${() => act(() => post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }), 'Completed')}>${I('check', 16, { w: 2.4 })}Done</button>
       <button onClick=${() => act(() => post('/api/timer/more', { task: u.taskId, minutes: 30 }), '30 min added')}>+30 min</button>
       <button onClick=${() => moveDialog(u)}>Postpone</button>
-    <//>
+    </div>
   </div>`;
 }
 
@@ -168,12 +161,11 @@ export async function blockTime(date, end = null) {
 }
 export function IntrBar({ plan, cols }) {
   const go = async (fn) => { try { await fn(); await load(['plan']); } catch (e) { toast(e.message); } };
-  const c = cols && 4 % cols ? 2 : cols;   // four buttons: 4, 2 or 1 in a row, never 3 + 1
-  return html`<div class="intr" style=${c ? { gridTemplateColumns: `repeat(${c},minmax(0,1fr))` } : null}>
-    <button onClick=${async () => { const r = await askMinutes('Break', [10, 15, 20, 30, 60], 15); if (r?.m) go(() => post('/api/now/break', { minutes: r.m, title: 'Break' })); }}><span class="tile">${I('cup', 18)}</span>Break</button>
-    <button onClick=${() => go(() => post('/api/now/break', { minutes: 45, title: 'Lunch' }))}><span class="tile">${I('fork', 18)}</span>Lunch</button>
-    <button onClick=${async () => { const r = await askMinutes('Interruption', [5, 10, 15, 30, 60], 15, 'Reason (optional)'); if (r?.m) go(() => post('/api/now/interrupt', { minutes: r.m, title: r.t })); }}><span class="tile">${I('bolt', 18)}</span>Interrupted</button>
-    <button onClick=${() => askResearch(plan)}><span class="tile">${I('book', 18)}</span>Research</button>
+  return html`<div class="intr" style=${cols ? { gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` } : null}>
+    <button onClick=${async () => { const r = await askMinutes('Break', [10, 15, 20, 30, 60], 15); if (r?.m) go(() => post('/api/now/break', { minutes: r.m, title: 'Break' })); }}>${I('cup', 22)}Break</button>
+    <button onClick=${() => go(() => post('/api/now/break', { minutes: 45, title: 'Lunch' }))}>${I('fork', 22)}Lunch</button>
+    <button onClick=${async () => { const r = await askMinutes('Interruption', [5, 10, 15, 30, 60], 15, 'Reason (optional)'); if (r?.m) go(() => post('/api/now/interrupt', { minutes: r.m, title: r.t })); }}>${I('bolt', 22)}Interrupted</button>
+    <button onClick=${() => askResearch(plan)}>${I('book', 22)}Research</button>
   </div>`;
 }
 
@@ -229,19 +221,19 @@ export function Timeline({ plan, date, head = true }) {
   // the red line: inside the entry that is running, as far down as it has got; between entries in free time
   const line = x => { if (!isT || placed || x.done || !(x.s <= now && now < x.e)) return null; placed = true; return html`<i class="nl" style=${{ top: (100 * (now - x.s) / (x.e - x.s)).toFixed(1) + '%' }}></i>`; };
   items.forEach((x, i) => {
-    if (isT && !placed && x.s >= now) { out.push(html`<li class="nowline"><span>${hm(now)}</span></li>`); placed = true; }
-    if (x.busy) out.push(html`<li class=${'busy' + (x.busy.ev && sel === 'e' + x.busy.ev.id ? ' sel' : '') + (x.busy.ev?.done ? ' dn' : '') + (x.e <= now && isT ? ' past' : '')} onClick=${x.busy.ev ? tap('e' + x.busy.ev.id, () => openEventSheet(x.busy.ev)) : null}>${line(x)}<span class="tm">${x.busy.allDay || (x.s <= d0 && x.e >= d1) ? 'All day' : hm(x.s) + '–' + hm(x.e)}</span><span class="mid">${x.busy.ev && isT && x.s <= now && !x.busy.allDay ? html`<input type="checkbox" checked=${!!x.busy.ev.done} disabled=${!!x.busy.ev.done} onChange=${() => finishEvent(x.busy.ev, x.e > now ? 'now' : 'planned')}/>` : ''}<span class="tx">${x.busy.ev ? html`<span class="kind" title="Fixed appointment">${I('pin', 12)}</span>` : ''}${x.busy.t}${x.busy.ev ? html` <${AlsoDots} ev=${x.busy.ev}/>` : ''}${placeText(x.busy.ev?.location) ? html`<span class="hint loc"> · ${placeText(x.busy.ev.location)}</span>` : ''}${x.busy.ev?.travel?.there && x.busy.ev.before ? html`<span class="hint way" title=${`${dh(x.busy.ev.travel.min)} by ${x.busy.ev.travel.mode}`}> · ${I(x.busy.ev.travel.mode, 12)}${hm(x.busy.ev.start - x.busy.ev.before * 60000)}</span>` : ''}</span></span>
-      ${x.busy.ev?.join ? html`<a class="join" href=${x.busy.ev.join} target="_blank" rel="noopener">Join</a>` : x.busy.id ? html`<button class="sk icon" title="Remove" onClick=${async () => { const b = x.busy; try { await api('/api/appts/' + b.id, { method: 'DELETE', body: {} }); await load(['plan']); undoToast('Removed', () => post('/api/appts', { start: x.s, end: x.e, title: b.t, kind: b.kind === 'break' ? 'break' : 'appt' }), ['plan']); } catch (e) { toast(e.message); } }}>${I('x', 14)}</button>` : html`<span></span>`}</li>`);
-    else if (x.done) out.push(html`<li class="dn" style=${{ '--c': x.done.color }}><span class="tm">${hm(x.s)}</span><span class="mid"><span class="ck">${I('check', 13, { w: 2.6 })}</span><span class="tx" onClick=${() => openTask(x.done.id)}>${x.done.title}</span></span><span></span></li>`);
+    if (isT && !placed && x.s >= now) { out.push(html`<li class="nowline" data-t=${hm(now)}></li>`); placed = true; }
+    if (x.busy) out.push(html`<li class=${'busy' + (x.busy.ev && sel === 'e' + x.busy.ev.id ? ' sel' : '') + (x.busy.ev?.done ? ' dn' : '')} onClick=${x.busy.ev ? tap('e' + x.busy.ev.id, () => openEventSheet(x.busy.ev)) : null}>${line(x)}<span class="tm">${x.busy.allDay || (x.s <= d0 && x.e >= d1) ? 'All day' : hm(x.s) + '–' + hm(x.e)}</span><span>${x.busy.ev && isT && x.s <= now && !x.busy.allDay ? html`<input type="checkbox" style="margin-right:6px" checked=${!!x.busy.ev.done} disabled=${!!x.busy.ev.done} onChange=${() => finishEvent(x.busy.ev, x.e > now ? 'now' : 'planned')}/>` : ''}${x.busy.ev ? html`<span class="kind" title="Fixed appointment">${I('pin', 12)}</span>` : ''}${x.busy.t}${x.busy.ev ? html` <${AlsoDots} ev=${x.busy.ev}/>` : ''}${placeText(x.busy.ev?.location) ? html`<span class="hint loc"> · ${placeText(x.busy.ev.location)}</span>` : ''}${x.busy.ev?.travel?.there && x.busy.ev.before ? html`<span class="hint way" title=${`${dh(x.busy.ev.travel.min)} by ${x.busy.ev.travel.mode}`}> · ${I(x.busy.ev.travel.mode, 12)}${hm(x.busy.ev.start - x.busy.ev.before * 60000)}</span>` : ''}</span>
+      ${x.busy.ev?.join ? html`<a class="join" href=${x.busy.ev.join} target="_blank" rel="noopener">Join</a>` : x.busy.id ? html`<button class="sk" title="Remove" onClick=${async () => { const b = x.busy; try { await api('/api/appts/' + b.id, { method: 'DELETE', body: {} }); await load(['plan']); undoToast('Removed', () => post('/api/appts', { start: x.s, end: x.e, title: b.t, kind: b.kind === 'break' ? 'break' : 'appt' }), ['plan']); } catch (e) { toast(e.message); } }}>${I('x', 14)}</button>` : html`<span></span>`}</li>`);
+    else if (x.done) out.push(html`<li class="dn" style=${{ borderLeftColor: x.done.color }}><span class="tm">${hm(x.s)}</span><span class="tx" onClick=${() => openTask(x.done.id)}>${x.done.title}</span><span></span></li>`);
     else { const u = unitOf(plan, x.bl.key); if (!u) return;
       const k = 'b' + x.bl.key + ':' + x.s;
-      out.push(html`<li class=${(cur && cur.key === u.key && isT ? 'cur' : '') + (sel === k ? ' sel' : '')} style=${{ '--c': u.p_color }} onClick=${tap(k, () => blockSheet(u, x.bl))}>${line(x)}<span class="tm">${hm(x.s)}–${hm(x.e)}</span>
-        <span class="mid"><input type="checkbox" onChange=${async () => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); }}/><span class="tx">${isAppt(u.meta) ? html`<span class="kind" title="Appointment">${I('flex', 12)}</span>` : ''}${u.title}${x.bl.parts > 1 ? html` <span class="hint">(${x.bl.part}/${x.bl.parts})</span>` : ''}</span></span>
-        <span class="end">${sharedTask(u) && html`<${People} ids=${peopleOf(sharedTask(u))}/>`}<span class="dur" title="Planned time">${dh(u.duration)}</span></span></li>`); }
+      out.push(html`<li class=${(cur && cur.key === u.key && isT ? 'cur' : '') + (sel === k ? ' sel' : '')} style=${{ borderLeftColor: u.p_color }} onClick=${tap(k, () => blockSheet(u, x.bl))}>${line(x)}<span class="tm">${hm(x.s)}–${hm(x.e)}</span>
+        <span><input type="checkbox" style="margin-right:6px" onChange=${async () => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); }}/><span class="tx">${isAppt(u.meta) ? html`<span class="kind" title="Appointment">${I('flex', 12)}</span>` : ''}${u.title}</span>${x.bl.parts > 1 ? html` <span class="hint">(${x.bl.part}/${x.bl.parts})</span>` : ''}</span>
+        <span class="row" style="gap:8px;flex:none">${sharedTask(u) && html`<${People} ids=${peopleOf(sharedTask(u))}/>`}<span class="dur" title="Planned time">${dh(u.duration)}</span></span></li>`); }
   });
-  if (isT && !placed) out.push(html`<li class="nowline"><span>${hm(now)}</span></li>`);
-  if (!items.length) out.push(html`<li class="busy"><span class="tm"></span><span class="mid">Free</span><span></span></li>`);
-  return html`<div class=${'glass tl' + (isT ? ' today' : '')}>${head && html`<div class="chead tlh"><span class="tile">${I(isT ? 'now' : 'calendar', 16, { w: 2 })}</span><span class="eyebrow">${isT ? 'Today' : `${DN[new Date(d0).getDay()]} ${SH(d0)}`}</span><span class="aside">${tot ? dh(tot) : ''}</span></div>`}<ul class="tline">${out}</ul></div>`;
+  if (isT && !placed) out.push(html`<li class="nowline" data-t=${hm(now)}></li>`);
+  if (!items.length) out.push(html`<li class="busy"><span class="tm"></span><span>Free</span><span></span></li>`);
+  return html`${head && html`<div class="tlh"><b>${isT ? 'Today' : `${DN[new Date(d0).getDay()]} ${SH(d0)}`}</b><span>${tot ? dh(tot) : ''}</span></div>`}<ul class="tline">${out}</ul>`;
 }
 
 // To-do: tasks with No Time (never planned), a plain list: add in one line, tick off, due dates first
@@ -254,27 +246,27 @@ function TodoList({ plan }) {
   const add = async () => { const title = q.trim(); if (!title || busy || !pid) return; setBusy(true);
     try { await post('/api/tasks', { title, project_id: pid, auto: false, duration: 15, assignee_id: st.me.id }); setQ(''); await load(['plan', 'tasks']); } catch (e) { toast(e.message); } finally { setBusy(false); } };
   const tick = async u => { await post(`/api/tasks/${u.taskId}/done`, { period: u.period || 0 }); load(['plan', 'tasks']); };
-  return html`<div class="glass later todo"><div class="chead tlh"><span class="tile">${I('list', 16, { w: 2 })}</span><span class="eyebrow">To-do</span><span class="aside">${L.length ? html`<${Count} v=${L.length}/>` : ''}</span></div><ul>
+  return html`<div class="later todo"><div class="tlh"><b>To-do</b><span>${L.length || ''}</span></div><ul>
     ${L.map(({ u, t }) => { const dl = t.deadline ? fromIso(t.deadline) : null, pts = u.points || [];
       return html`<li key=${u.key}><input type="checkbox" onChange=${() => tick(u)}/>
         <span class="grow todotx"><span class="tx" onClick=${() => openTask(u.taskId)}>${u.priority <= 1 ? html`<span class="flag" style=${{ background: priColor(u.priority) }}></span>` : ''}${u.title}</span>${pts.length ? html`<${Checklist} t=${{ ...t, id: u.taskId, points: pts }}/>` : ''}</span>
         ${dl && html`<span class=${'chip' + (dl < t0 ? ' late' : dl < addDays(t0, 2) ? ' warn' : '')}>${SH(dl)}</span>`}
         ${sharedTask(u) && html`<${People} ids=${peopleOf(sharedTask(u))} onClick=${() => pickPeople(sharedTask(u))}/>`}
         <span class="pdot" title=${u.p_name} style=${{ background: u.p_color }}></span>
-        <button class="sk icon" title="Plan" onClick=${async () => { await patch('/api/tasks/' + u.taskId, { auto: true }); load(['plan', 'tasks']); }}>${I('calendar', 15)}</button></li>`; })}
-    <li class="todoadd"><span class="plus">${I('plus', 14, { w: 2.2 })}</span><input type="text" placeholder="New To-do" value=${q} onInput=${e => setQ(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}/></li></ul></div>`;
+        <button class="sk" title="Plan" onClick=${async () => { await patch('/api/tasks/' + u.taskId, { auto: true }); load(['plan', 'tasks']); }}>${I('calendar', 15)}</button></li>`; })}
+    <li class="todoadd">${I('plus', 16)}<input type="text" placeholder="New To-do" value=${q} onInput=${e => setQ(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}/></li></ul></div>`;
 }
 export function FinishLines({ plan }) {
   const ps = S.state.projects.filter(p => p.target_date && !p.archived);
   return ps.map(p => { const e = plan.projectEnds?.[p.id], late = e && e > addDays(fromIso(p.target_date), 1);
-    return html`<div class="ms glass"><span>${p.name}</span><span><b class=${late ? 'late' : ''}>${e ? `${DN[new Date(e).getDay()]} ${SH(e)}` : 'Done'}</b> <span class="hint">/ ${SH(fromIso(p.target_date))}</span></span></div>`; });
+    return html`<div class="ms"><span>${p.name}</span><span><b class=${late ? 'late' : ''}>${e ? `${DN[new Date(e).getDay()]} ${SH(e)}` : 'Done'}</b> <span class="hint">/ ${SH(fromIso(p.target_date))}</span></span></div>`; });
 }
 // group event vs. your own event at the same time: pick which one wins (your own → #TAG-blocked in the group event)
 function Clashes() {
   const [c, setC] = useState(null);
   useEffect(() => { api('/api/clashes').then(setC).catch(() => {}); }, [S.state.plan]);
   if (!c?.items.length) return null;
-  return html`<div class="glass clashes"><div class="chead tlh"><span class="tile">${I('warn', 16, { w: 2 })}</span><span class="eyebrow">Clashes</span><span class="aside">${c.items.length}</span></div>
+  return html`<div class="clashes"><div class="tlh"><b>Clashes</b><span>${c.items.length}</span></div>
     ${c.items.map(x => html`<${ClashCard} key=${x.key + x.choice} c=${x} tag=${c.tag} onChange=${setC}/>`)}</div>`;
 }
 // in the title row of Now: all time today and this week (work and appointments), the focus project (newest outline project) alone, and when
@@ -287,36 +279,11 @@ export function NowStats() {
   }, [plan]);
   const ps = plan ? S.state.projects.filter(p => p.target_date && !p.archived) : [];
   const th = s?.focus && S.state.projects.find(p => p.id === s.focus)?.name || 'Focus';
-  const it = (v, l, cls = '', title) => html`<span class="ts" title=${title}><b class=${'num ' + cls}>${v}</b><small>${l}</small></span>`;
-  const mins = m => html`<${Count} v=${m || 0} f=${dh}/>`;
-  return html`<div class="tstats">${s && html`${it(mins(s.today), 'Today')}${it(mins(s.week), 'Week')}
-    ${s.focus && html`${it(mins(s.focusToday), th + ' today')}${it(mins(s.focusWeek), th + ' week')}`}`}
+  const it = (v, l, cls = '', title) => html`<span class="ts" title=${title}><b class=${cls}>${v}</b><small>${l}</small></span>`;
+  return html`<div class="tstats">${s && html`${it(dh(s.today), 'Today')}${it(dh(s.week), 'Week')}
+    ${s.focus && html`${it(dh(s.focusToday), th + ' today')}${it(dh(s.focusWeek), th + ' week')}`}`}
     ${ps.map(p => { const e = plan.projectEnds?.[p.id], late = e && e > addDays(fromIso(p.target_date), 1);
       return it(e ? `${DN[new Date(e).getDay()]} ${SH(e)}` : 'Done', p.name + ' finished', late ? 'late' : '', `${p.name}: target ${SH(fromIso(p.target_date))}`); })}</div>`;
-}
-
-// how far today's planned work has got: what was done today against that plus what is still planned for today (the task
-// running now counts as planned); its time is what the open blocks still hold
-export function dayProgress(plan, now = Date.now()) {
-  const d0 = startOfDay(now), d1 = addDays(d0, 1);
-  const done = (plan.done || []).filter(x => x.at >= d0 && x.at < d1).length;
-  const keys = new Set((plan.blocks || []).filter(b => b.s < d1 && b.e > d0 && b.e > now).map(b => b.key));
-  const u = plan.active && currentUnit(plan); if (u && running(plan, u)) keys.add(u.key);
-  const left = (plan.blocks || []).filter(b => b.s < d1 && b.e > now).reduce((a, b) => a + (Math.min(b.e, d1) - Math.max(b.s, now, d0)) / 60000, 0);
-  const all = done + keys.size;
-  return { done, open: keys.size, all, left: Math.round(left), pct: all ? Math.round(100 * done / all) : 0 };
-}
-function DayRing({ plan }) {
-  const g = dayProgress(plan), R = 52, C = 2 * Math.PI * R;
-  return html`<div class="glass nday">
-    <div class="chead"><span class="tile">${I('sun', 16, { w: 2 })}</span><span class="eyebrow">Progress</span><span class="aside">${g.done} of ${g.all}</span></div>
-    <div class="ring">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r=${R}/>
-        <circle class="val" cx="60" cy="60" r=${R} style=${{ strokeDasharray: C, strokeDashoffset: C * (1 - g.pct / 100), '--C': C }}/></svg>
-      <div class="c"><b class="num"><${Count} v=${g.pct}/><small>%</small></b><span class="lbl">today</span></div>
-    </div>
-    <div class="nstat"><div><b class="num"><${Count} v=${g.done}/></b><small>Done</small></div><div><b class="num"><${Count} v=${g.open}/></b><small>Open</small></div><div><b class="num"><${Count} v=${g.left} f=${dh}/></b><small>Planned</small></div></div>
-  </div>`;
 }
 
 export default function NowView() {
@@ -324,13 +291,10 @@ export default function NowView() {
   if (!plan) return html`<div class="empty"></div>`;
   const days = []; let d = addDays(startOfDay(Date.now()), 1);
   for (let g = 0; g < 14 && days.length < 4; g++, d = addDays(d, 1)) if (plan.blocks.some(b => b.s >= d && b.s < addDays(d, 1))) days.push(d);
-  // a grid of cards: what is now beside the day's progress, the day beside the lists, the next days in a row; on a phone one column
   return html`<div class="now">
-    <div class="nfocus"><${FocusCard} plan=${plan}/></div>
-    <${DayRing} plan=${plan}/>
-    <div class="ncol a"><${IntrBar} plan=${plan}/><${Timeline} plan=${plan} date=${Date.now()}/></div>
-    <div class="ncol b"><${TodoList} plan=${plan}/><${Clashes}/>
-      ${(plan.unplaced || []).length ? html`<div class="ms glass"><b class="late">${plan.unplaced.length} not scheduled</b><span class="hint">no free time</span></div>` : ''}</div>
-    ${days.length ? html`<div class="ndays" data-n=${days.length} style=${{ '--n': days.length }}>${days.map(x => html`<${Timeline} key=${x} plan=${plan} date=${x}/>`)}</div>` : ''}
+    <section><${FocusCard} plan=${plan}/><${IntrBar} plan=${plan}/><${Timeline} plan=${plan} date=${Date.now()}/><${TodoList} plan=${plan}/></section>
+    <section><${Clashes}/>${days.map(x => html`<${Timeline} plan=${plan} date=${x}/>`)}
+      ${(plan.unplaced || []).length ? html`<div class="ms"><b class="late">${plan.unplaced.length} not scheduled</b><span class="hint">no free time</span></div>` : ''}
+</section>
   </div>`;
 }

@@ -10,9 +10,9 @@ const move = (L, i, d) => { const a = [...L], j = i + d; if (j < 0 || j >= a.len
 export function TabletSettings() {
   const [v, setV] = useState(null), [place, setPlace] = useState('');
   useEffect(() => { api('/api/tablet').then(setV).catch(e => toast(e.message)); }, []);
-  if (!v) return html`<div class="box"><div class="cell"><span class="hint">Loading…</span></div></div>`;
+  if (!v) return html`<div class="box"><p class="hint" style="margin:8px">Loading…</p></div>`;
   const c = v.cfg;
-  const save = async p => { const next = { ...c, ...p }; setV({ ...v, cfg: next }); try { const r = await api('/api/tablet', { method: 'PUT', body: next }); if (r?.cfg) setV(r); } catch (e) { toast(e.message); } };
+  const save = async p => { const next = { ...c, ...p }; setV({ ...v, cfg: next }); try { setV(await api('/api/tablet', { method: 'PUT', body: next })); } catch (e) { toast(e.message); } };
   const projOn = v.projects.filter(p => p.on).map(p => p.id);
   const toggleProj = id => { const on = projOn.includes(id) ? projOn.filter(x => x !== id) : [...projOn, id]; save({ projects: on }); };
   const people = v.people, order = people.map(p => p.id);
@@ -23,20 +23,20 @@ export function TabletSettings() {
       ${!c.projects.length && html`<div class="cell"><span class="hint">Chosen automatically: the household projects</span></div>`}
     </div>
     <div class="sect">People</div>
-    <div class="box tset">${people.map((u, i) => html`<div class=${'cell' + (u.hidden ? ' off' : '')}><span class="lbl"><${Avatar} u=${u} size=${28}/><span class="nm">${u.name}</span></span>
-        <span class="ord"><button class="icon" title="Up" disabled=${i === 0} onClick=${() => save({ people: move(order, i, -1) })}>${I('up', 15)}</button>
+    <div class="box tset">${people.map((u, i) => html`<div class="cell"><span class="row" style="gap:10px;min-width:0"><${Avatar} u=${u} size=${28}/><span style=${{ opacity: u.hidden ? .45 : 1 }}>${u.name}</span></span>
+        <span class="row" style="gap:2px;flex:none"><button class="icon" title="Up" disabled=${i === 0} onClick=${() => save({ people: move(order, i, -1) })}>${I('up', 15)}</button>
           <button class="icon flip" title="Down" disabled=${i === people.length - 1} onClick=${() => save({ people: move(order, i, 1) })}>${I('up', 15)}</button>
           <input type="checkbox" checked=${!u.hidden} title="Shown" onChange=${e => save({ people: order, hide: e.target.checked ? c.hide.filter(x => x !== u.id) : [...c.hide, u.id] })}/></span></div>`)}
       <div class="cell ncell"><span>Starts with</span><${Wheel} w=${110} opts=${[['last', 'Last used'], ...people.filter(u => !u.hidden).map(u => [u.id, u.name])]} value=${c.start} set=${x => save({ start: x })}/></div>
       <div class="cell ncell"><span>Back to it after</span><${SwitchN} opts=${[[1, '1 min'], [3, '3'], [5, '5'], [10, '10'], [30, '30'], [0, 'Never']]} value=${c.idle} set=${x => save({ idle: x })}/></div>
     </div>
     <div class="sect">Places</div>
-    <div class="box tset">${places.map((p, i) => html`<div class=${'cell' + (p.hidden ? ' off' : '')}><span class="lbl"><span class="nm">${p.name}</span></span>
-        <span class="ord"><button class="icon" title="Up" disabled=${i === 0} onClick=${() => save({ places: move(pOrder, i, -1) })}>${I('up', 15)}</button>
+    <div class="box tset">${places.map((p, i) => html`<div class="cell"><span style=${{ opacity: p.hidden ? .45 : 1 }}>${p.name}</span>
+        <span class="row" style="gap:2px;flex:none"><button class="icon" title="Up" disabled=${i === 0} onClick=${() => save({ places: move(pOrder, i, -1) })}>${I('up', 15)}</button>
           <button class="icon flip" title="Down" disabled=${i === places.length - 1} onClick=${() => save({ places: move(pOrder, i, 1) })}>${I('up', 15)}</button>
           <input type="checkbox" checked=${!p.hidden} title="Shown" onChange=${e => save({ places: pOrder, hidePlaces: e.target.checked ? c.hidePlaces.filter(x => x !== p.name) : [...c.hidePlaces, p.name] })}/></span></div>`)}
-      <div class="formrow"><input type="text" placeholder="New place" value=${place} onInput=${e => setPlace(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && place.trim()) { save({ places: [...pOrder, place.trim()] }); setPlace(''); } }}/>
-        <button disabled=${!place.trim()} onClick=${() => { save({ places: [...pOrder, place.trim()] }); setPlace(''); }}>Add</button></div>
+      <div class="cell"><input type="text" placeholder="New place" value=${place} onInput=${e => setPlace(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && place.trim()) { save({ places: [...pOrder, place.trim()] }); setPlace(''); } }} style="flex:1"/>
+        <button class="ghost" disabled=${!place.trim()} onClick=${() => { save({ places: [...pOrder, place.trim()] }); setPlace(''); }}>Add</button></div>
       <div class="cell ncell"><span>Default for new chores</span><${Wheel} w=${110} opts=${[['', 'None'], ...visPlaces.map(p => [p, p])]} value=${visPlaces.includes(c.defPlace) ? c.defPlace : ''} set=${x => save({ defPlace: x })}/></div>
     </div>
     <div class="sect">Shown</div>

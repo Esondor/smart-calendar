@@ -1,17 +1,16 @@
 // Project overview, like the wall display: the task in focus with big buttons on the left, every open task grouped on the right
 // (outline: by chapter/category; board: by place if the project has places, otherwise by column). Tap a task to bring it into focus.
-import { html, useState, useEffect, useRef, S, post, load, toast, when, dh, hm, startOfDay, addDays, SH, DN, People, peopleOf, pickPeople, Avatar, Checklist } from './lib.js';
+import { html, useState, useEffect, useRef, S, post, load, toast, when, dh, hm, startOfDay, addDays, People, peopleOf, pickPeople, Avatar, Checklist } from './lib.js';
 import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { PointList, moveDialog, useTick } from './now.js';
-import { isLeaf, projectProgress } from './tasks.js';
-import { Count } from './ui.js';
+import { isLeaf } from './tasks.js';
 import { levelNames } from './outline.js';
 
 const clockTxt = m => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 function Timer({ since, used, planned }) {
   useTick(1000); const m = used + (Date.now() - since) / 60000;
-  return html`<div class="pf-timer"><span class="num">${clockTxt(m)}</span><div class="bar"><i style=${{ width: Math.min(100, 100 * m / Math.max(1, planned)) + '%' }}></i></div><em class="mono">${dh(planned)}</em></div>`;
+  return html`<div class="pf-timer"><span>${clockTxt(m)}</span><div class="bar"><i style=${{ width: Math.min(100, 100 * m / Math.max(1, planned)) + '%' }}></i></div><em>of ${dh(planned)}</em></div>`;
 }
 
 export default function ProjectFocus({ p }) {
@@ -57,47 +56,33 @@ export default function ProjectFocus({ p }) {
   const today = (plan?.blocks || []).filter(b => b.s < t1 && b.e > t0 && plan.units[b.key]?.project_id === p.id);
   const [L1] = levelNames(p);
 
-  const g = projectProgress(p), dayTxt = ms => `${DN[new Date(ms).getDay()]} ${SH(ms)}`;
-  const row = t => html`<div key=${t.id} class=${'pf-row' + (cur && t.id === cur.id ? ' sel' : '') + (t.id === runId ? ' run' : '') + (t.sched?.late ? ' late' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(t); }}>
-    <button class="chk" aria-label="Done" onClick=${() => act(() => post(`/api/tasks/${t.id}/done`, { period: t.sched?.period ?? t.period ?? 0 }))}></button>
-    <div class="tt"><b>${t.title}</b><span>${t.auto ? dh(t.duration) : 'To-do'}${t.recur ? ' · repeats' : ''}</span><${Checklist} t=${t}/></div>
-    ${shared && html`<${People} ids=${peopleOf(t)} onClick=${() => pickPeople(t)}/>`}
-    <span class="tm mono">${t.id === runId ? I('play', 16) : t.sched?.first ? when(t.sched.first) : ''}</span></div>`;
-
   return html`<div class="pf">
     <div class="pf-col">
-      ${g.n > 0 && html`<section class="glass pf-stats">
-        <div class="chead"><span class="tile" style=${{ '--c': p.color }}>${I(p.kind === 'outline' ? 'book' : 'board', 16)}</span><span class="eyebrow">Progress</span><span class="aside">${g.tgt ? `Target ${dayTxt(g.tgt)}` : `${g.done} / ${g.total}`}</span></div>
-        <div class="pf-nums">
-          <div><span class="num big"><${Count} v=${g.pct}/><small>%</small></span></div>
-          <div><span class="num"><${Count} v=${g.open}/></span><span class="eyebrow dim">Open</span></div>
-          <div><span class="num"><${Count} v=${g.left / 60} f=${x => x < 10 ? x.toFixed(1) : Math.round(x)}/><small>h</small></span><span class="eyebrow dim">Left</span></div>
-          <div><span class=${'num' + (g.behind ? ' late' : '')}>${g.end ? dayTxt(g.end) : '–'}</span><span class="eyebrow dim">Ends</span></div>
-        </div>
-        <div class="bar"><i style=${{ width: g.pct + '%' }}></i></div>
-      </section>`}
-      ${cur ? html`<section class=${'glass pf-hero' + (isRun ? ' live' : '')}>
-          <div class="chead"><span class="tile">${I(isRun ? 'play' : 'now', 16)}</span><span class="eyebrow">${label}</span>${ctx && html`<span class="aside ctx">${ctx}</span>`}</div>
+      ${cur ? html`<div class=${'pf-hero' + (isRun ? ' live' : '')}>
+          <div class="lab">${label}</div>${ctx && html`<div class="ctx">${ctx}</div>`}
           <div class="t" onClick=${() => openTask(cur.id)}>${cur.title}</div>
-          ${isRun ? html`<${Timer} since=${plan.active.since} used=${cur.spent || 0} planned=${cur.duration}/>` : html`<div class="m mono">${dh(cur.duration)}${cur.sched?.late ? ' · after deadline' : ''}</div>`}
+          ${isRun ? html`<${Timer} since=${plan.active.since} used=${cur.spent || 0} planned=${cur.duration}/>` : html`<div class="m">${dh(cur.duration)}${cur.sched?.late ? ' · after deadline' : ''}</div>`}
           <${PointList} u=${{ taskId: cur.id, period, points: cur.points }} big/>
           <div class="acts">
-            ${isRun ? html`<button onClick=${() => act(() => post('/api/timer/stop'))}>${I('pause', 22, { w: 2.4 })}Pause</button>` : html`<button class="go" onClick=${() => act(() => post('/api/timer/start', { task: cur.id, period }))}>${I('play', 22, { w: 2 })}Start</button>`}
-            <button class="ok" onClick=${() => act(() => post(`/api/tasks/${cur.id}/done`, { period }), () => choose(null))}>${I('check', 22, { w: 2.6 })}Done</button>
+            ${isRun ? html`<button onClick=${() => act(() => post('/api/timer/stop'))}>${I('pause', 24, { w: 2.4 })}Pause</button>` : html`<button class="go" onClick=${() => act(() => post('/api/timer/start', { task: cur.id, period }))}>${I('play', 24, { w: 2 })}Start</button>`}
+            <button class="ok" onClick=${() => act(() => post(`/api/tasks/${cur.id}/done`, { period }), () => choose(null))}>${I('check', 24, { w: 2.6 })}Done</button>
             <button onClick=${() => moveDialog({ taskId: cur.id, period, title: cur.title, recur: !!cur.recur })}>${I('forward', 22)}Later</button>
           </div>
-          ${pick && !isRun && html`<button class="ghost pf-back" onClick=${() => choose(null)}>${I('left', 15)}Back to plan</button>`}
-        </section>` : html`<section class="glass pf-hero idle"><div class="chead"><span class="tile">${I('check', 16)}</span><span class="eyebrow">Project</span></div><div class="t">All done</div></section>`}
-      ${today.length > 0 && html`<section class="glass pf-card"><div class="chead"><span class="tile">${I('calendar', 16)}</span><span class="eyebrow">Today</span><span class="aside">${dh(today.reduce((a, b) => a + (b.e - b.s) / 60000, 0))}</span></div>
-        <div class="pf-list">${today.map(b => { const u = plan.units[b.key];
-        return html`<div class=${'pf-row tday' + (cur && u.taskId === cur.id ? ' sel' : '')} onClick=${() => choose(byId.get(u.taskId))}><span class="tm0 mono">${hm(b.s)}</span><div class="tt"><b>${u.title}</b><span>${dh((b.e - b.s) / 60000)}${b.parts > 1 ? ` · ${b.part}/${b.parts}` : ''}</span></div></div>`; })}</div></section>`}
+          ${pick && !isRun && html`<button class="pf-back" onClick=${() => choose(null)}>Back to plan</button>`}
+        </div>` : html`<div class="pf-hero idle"><div class="lab">Project</div><div class="t">All done</div></div>`}
+      ${today.length > 0 && html`<div class="pf-sec">${I('calendar', 16)}Today</div><div class="pf-list">${today.map(b => { const u = plan.units[b.key];
+        return html`<div class=${'pf-row' + (cur && u.taskId === cur.id ? ' sel' : '')} onClick=${() => choose(byId.get(u.taskId))}><span class="tm">${hm(b.s)}</span><div class="tt"><b>${u.title}</b><span>${dh((b.e - b.s) / 60000)}${b.parts > 1 ? ` · ${b.part}/${b.parts}` : ''}</span></div></div>`; })}</div>`}
     </div>
     <div class="pf-col">
-      ${groups.length ? groups.map(g => html`<section class="glass pf-card" key=${g.k}><div class="chead"><span class="tile">${I(g.icon || (p.kind === 'outline' ? 'book' : 'list'), 16)}</span><span class="eyebrow">${g.name}</span><span class="aside">${g.items.length}</span></div>
-        <div class="pf-list">${g.items.map(row)}</div></section>`)
-      : html`<section class="glass pf-card"><div class="empty">${shared ? 'Nothing open for you.' : 'Nothing open in this project.'}</div></section>`}
-      ${others.map(({ m, items }) => html`<section class="glass pf-card pf-others"><div class="chead"><${Avatar} id=${m.id} size=${24}/><span class="eyebrow">${m.name}</span><span class="aside">${items.length}</span></div>
-        <ul>${items.slice(0, 8).map(t => html`<li onClick=${() => openTask(t.id)}><span class="grow">${t.title}</span><span class="tm mono">${t.sched?.first ? when(t.sched.first) : ''}</span></li>`)}${items.length > 8 ? html`<li class="dim">+${items.length - 8}</li>` : ''}</ul></section>`)}
+      ${groups.length ? groups.map(g => html`<div class="pf-sec">${I(g.icon || (p.kind === 'outline' ? 'book' : 'list'), 16)}${g.name}<em>${g.items.length}</em></div>
+        <div class="pf-list">${g.items.map(t => html`<div class=${'pf-row' + (cur && t.id === cur.id ? ' sel' : '') + (t.id === runId ? ' run' : '') + (t.sched?.late ? ' late' : '')} onClick=${e => { if (!e.target.closest('.chk')) choose(t); }}>
+          <button class="chk" aria-label="Done" onClick=${() => act(() => post(`/api/tasks/${t.id}/done`, { period: t.sched?.period ?? t.period ?? 0 }))}></button>
+          <div class="tt"><b>${t.title}</b><span>${t.auto ? dh(t.duration) : 'To-do'}${t.recur ? ' · repeats' : ''}</span><${Checklist} t=${t}/></div>
+          ${shared && html`<${People} ids=${peopleOf(t)} onClick=${() => pickPeople(t)}/>`}
+          <span class="tm">${t.id === runId ? I('play', 16) : t.sched?.first ? when(t.sched.first) : ''}</span></div>`)}</div>`)
+      : html`<div class="empty">${shared ? 'Nothing open for you.' : 'Nothing open in this project.'}</div>`}
+      ${others.map(({ m, items }) => html`<div class="pf-others"><div class="pf-oh"><${Avatar} id=${m.id} size=${20}/>${m.name}<em>${items.length}</em></div>
+        <ul>${items.slice(0, 8).map(t => html`<li onClick=${() => openTask(t.id)}><span class="grow">${t.title}</span><span class="tm">${t.sched?.first ? when(t.sched.first) : ''}</span></li>`)}${items.length > 8 ? html`<li class="hint">+${items.length - 8}</li>` : ''}</ul></div>`)}
     </div>
   </div>`;
 }

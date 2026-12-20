@@ -1,11 +1,11 @@
 // Service worker: web push + notification actions + offline shell
-const SHELL = 'sc-shell-v6';
-self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/css/tokens.css', '/css/base.css', '/css/shell.css', '/icon.svg'])).catch(() => {})); self.skipWaiting(); });
+const SHELL = 'sc-shell-v5';
+self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/app.css', '/icon.svg'])).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  e.respondWith(fetch(e.request).then(r => { if (r.ok && (u.pathname === '/' || /\.(css|js|mjs|svg|png|woff2)$/.test(u.pathname))) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request)));
+  e.respondWith(fetch(e.request).then(r => { if (r.ok && (u.pathname === '/' || /\.(css|js|mjs|svg|png)$/.test(u.pathname))) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { d = { title: 'Smart Calendar', body: e.data && e.data.text() }; }
