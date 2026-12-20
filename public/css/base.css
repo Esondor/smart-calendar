@@ -73,7 +73,7 @@ button.ghost:hover{background:var(--fill2);border-color:var(--line)}
 button.icon{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:none;border-color:transparent;color:var(--muted)}
 button.icon:hover{color:var(--ink);background:var(--fill);border-color:var(--line)}
 button.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgba(143,149,244,.3)}
-button.on:not(.icon):not(.pri){background:var(--acc-s);border-color:rgba(143,149,244,.4);color:var(--acc-hi)}
+button.on:not(.icon):not(.pri):not(.swn button):not(.seg button){background:var(--acc-s);border-color:rgba(143,149,244,.4);color:var(--acc-hi)}
 
 /* ---------- fields ---------- */
 input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:var(--r-ctl);padding:8px 12px;min-height:38px;

@@ -345,19 +345,32 @@ export const recurText = r => !r ? '' : `${r.every > 1 ? `every ${r.every} ` : '
 
 // ---------- toast + dialogs ----------
 export function toast(msg, ms = 3500, undo) {
-  if (!undo && document.querySelector('.toast.undo') && /^(Completed|Postponed|Skipped|Moved)$/.test(msg)) return;   // the Undo toast already says it
+  if (!undo && document.querySelector('.toast.undo:not(.out)') && /^(Completed|Postponed|Skipped|Moved)$/.test(msg)) return;   // the Undo toast already says it
   document.querySelectorAll('.toast').forEach(t => t.remove());
   const d = document.createElement('div'); d.className = 'toast' + (undo ? ' undo' : '');
+  // with Undo a thin bar runs out in the time it stays
+  if (undo) d.style.setProperty('--ms', ms + 'ms');
   const t = document.createElement('span'); t.textContent = msg; d.appendChild(t);
-  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { d.remove(); undo(); }; d.appendChild(b); }
-  document.body.appendChild(d); setTimeout(() => d.remove(), ms);
+  // it leaves sliding down (taken away at once if a new one comes)
+  const out = () => { if (!d.isConnected || d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => d.remove(), 260); };
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { out(); undo(); }; d.appendChild(b); }
+  document.body.appendChild(d); setTimeout(out, ms);
 }
 let modalHost = null;
 export function openModal(render_) {   // render_(close) → vnode
   return new Promise(res => {
     const host = document.createElement('div'); document.body.appendChild(host);
     let done = false;
-    const close = v => { if (done) return; done = true; obs.disconnect(); render(null, host); host.remove(); res(v); };
+    // the answer goes back at once; the sheet then leaves (fades, or slides down on a phone) and is taken away after.
+    // While it leaves it is no longer a .modalbg, so shortcuts and the next sheet do not wait for it.
+    // Escape closes the sheet on top, also when nothing in it has the focus
+    const esc = e => { if (e.key === 'Escape' && !e.defaultPrevented && [...document.querySelectorAll('.modalbg')].pop() === host.firstElementChild) close(null); };
+    document.addEventListener('keydown', esc);
+    const close = v => { if (done) return; done = true; obs.disconnect(); document.removeEventListener('keydown', esc); res(v);
+      const bg = host.querySelector('.modalbg'), m = bg?.querySelector('.modal'), gone = () => { if (!host.isConnected) return; render(null, host); host.remove(); };
+      if (!bg || matchMedia('(prefers-reduced-motion: reduce)').matches) return gone();
+      bg.className = 'mbg-out' + (m && m.style.transform ? ' pulled' : ''); bg.setAttribute('inert', '');
+      bg.addEventListener('animationend', e => { if (e.target === bg) gone(); }); setTimeout(gone, 320); };
     host.addEventListener('sc-close', () => close(null));
     // close button (x) in the top corner of every sheet
     const addX = () => { const m = host.querySelector('.modal'); if (!m || m.querySelector(':scope > .mclose')) return;

@@ -85,7 +85,7 @@ function Editor({ task, opts, close }) {
   const priCell = html`<div class="cell ncell"><span>Priority</span><${SwitchN} wide cls="pri" opts=${[3, 2, 1, 0].map(i => [i, PRI[i]])} value=${+f.priority} color=${priColor} set=${v => set({ priority: v })}/></div>`;
   const placeCell = html`<div class=${'cell' + (tried && needPlace ? ' bad' : '')}><span>Place</span>${proj?.places ? html`<${SwitchN} opts=${proj.places.map(pl => [pl.toLowerCase(), pl])} value=${(f.location || '').toLowerCase()} set=${v => set({ location: proj.places.find(pl => pl.toLowerCase() === v) })}/>`
     : S.state.maps ? html`<${PlaceInput} value=${f.location || ''} placeholder="None" onChange=${v => set({ location: v })}/>`
-    : html`<span><input list="sc-locs" placeholder="None" value=${f.location || ''} onInput=${e => set({ location: e.target.value })} style="width:200px"/><datalist id="sc-locs">${(LOCS || []).map(l => html`<option value=${l}/>`)}</datalist></span>`}</div>`;
+    : html`<input list="sc-locs" placeholder="None" value=${f.location || ''} onInput=${e => set({ location: e.target.value })}/><datalist id="sc-locs">${(LOCS || []).map(l => html`<option value=${l}/>`)}</datalist>`}</div>`;
   const repeat = html`<div class="cell"><span>Repeat</span><span class="row" style="gap:6px;flex:none">
       <select value=${r ? r.freq : ''} onChange=${e => e.target.value ? setR({ freq: e.target.value }) : set({ recur: null })}>
         <option value="">Never</option><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option></select>
@@ -95,6 +95,7 @@ function Editor({ task, opts, close }) {
         <select value=${r.window || 'any'} onChange=${e => setR({ window: e.target.value })}><option value="any">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></div>`}`;
 
   return html`<div class="modal tedit fixh" onKeyDown=${e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save(); }}>
+    <div class="chead"><span class="tile" key=${W}>${I(W === 'fixed' ? 'calendar' : W === 'auto' ? 'bolt' : 'list', 16)}</span><span class="eyebrow">${isNew ? 'New Task' : 'Task'}</span></div>
     <input type="text" class=${'ttl' + (tried && !f.title.trim() ? ' bad' : '')} placeholder="Title" aria-label="Title" value=${f.title} onInput=${e => set({ title: e.target.value })} onKeyDown=${e => { if (e.key === 'Enter' && isNew) save(); }}
       ref=${el => el && isNew && !el.dataset.f && matchMedia('(pointer:fine)').matches && (el.dataset.f = 1, setTimeout(() => el.focus(), 60))}/>
     ${status}

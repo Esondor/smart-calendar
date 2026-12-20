@@ -436,7 +436,7 @@ export default function CalendarView() {
   useEffect(() => {
     const down = e => {
       const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-      if (typing || document.querySelector('.modal')) return;
+      if (typing || document.querySelector('.modalbg .modal')) return;
       const K = keys.current;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); K.undo(); return; }
       if ((e.key === 'Backspace' || e.key === 'Delete') && K.sel) { const it = K.get(K.sel); if (it) { e.preventDefault(); K.removeSel(it); } return; }
