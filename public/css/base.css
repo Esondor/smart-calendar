@@ -4,12 +4,12 @@
 html,body{height:100%;margin:0;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html{background:var(--night0)}
 body{background:transparent;color:var(--ink);font:15px/1.45 var(--f-ui);letter-spacing:-.005em;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-/* the night: a fixed layer (iOS ignores background-attachment:fixed), indigo glow top left, a cooler one right */
+/* the night: a fixed layer (iOS ignores background-attachment:fixed), forest glow top left, a cooler one right */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(70vmax 52vmax at -8% -14%,color-mix(in oklab,color-mix(in oklab,var(--glow1) 62%,var(--tint)) 80%,transparent),transparent 62%),
+    radial-gradient(70vmax 52vmax at -8% -14%,color-mix(in oklab,var(--glow1) 80%,transparent),transparent 62%),
     radial-gradient(60vmax 46vmax at 112% 30%,color-mix(in oklab,var(--glow2) 50%,transparent),transparent 64%),
-    radial-gradient(80vmax 50vmax at 50% 120%,rgba(20,22,60,.55),transparent 70%),
+    radial-gradient(80vmax 50vmax at 50% 120%,rgba(10,30,20,.55),transparent 70%),
     linear-gradient(180deg,var(--night1),var(--night0))}
 #app{height:100%}
 .boot{display:grid;place-items:center;height:100%;font:500 12px/1 var(--f-mono);letter-spacing:.24em;text-transform:uppercase;color:var(--faint)}
@@ -42,8 +42,8 @@ code{font:12.5px var(--f-mono);background:var(--fill2);border:1px solid var(--li
   background-clip:padding-box}
 .glass.hi{border-color:var(--edge-hi)}
 /* an icon in a rounded square, beside a card's label */
-.tile{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:linear-gradient(180deg,rgba(143,149,244,.30),rgba(143,149,244,.14));
-  color:var(--acc-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(143,149,244,.22)}
+.tile{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:linear-gradient(180deg,rgb(var(--acc-c) / .30),rgb(var(--acc-c) / .14));
+  color:var(--acc-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgb(var(--acc-c) / .22)}
 .tile .ic{vertical-align:0}
 .tile.sm{width:24px;height:24px;border-radius:7px}
 /* a card's head: icon tile, mono label, something on the right */
@@ -60,8 +60,8 @@ button:active:not(:disabled){transform:scale(.96);transition-duration:.08s}
 button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--night1),0 0 0 4px var(--acc)}
 button:disabled{opacity:.38;cursor:default}
 button.pri,button.go,button.ok{background:linear-gradient(180deg,var(--acc-hi),var(--acc));color:var(--acc-ink);border-color:transparent;font-weight:600;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(180,184,255,.4),0 6px 22px -6px rgba(143,149,244,.7)}
-button.pri:hover,button.go:hover,button.ok:hover{background:linear-gradient(180deg,#c4c7ff,var(--acc-hi));border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),var(--acc-glow)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgb(var(--acc-hi-c) / .4),0 6px 22px -6px rgb(var(--acc-c) / .7)}
+button.pri:hover,button.go:hover,button.ok:hover{background:linear-gradient(180deg,var(--acc-hi),var(--acc-hi));border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),var(--acc-glow)}
 button.go{background:linear-gradient(180deg,#ffe0a3,var(--now));color:var(--cream-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 22px -8px rgba(242,196,109,.7)}
 button.go:hover{background:linear-gradient(180deg,#ffe9bd,#f7cf82);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 22px rgba(242,196,109,.5)}
 button.ok{background:linear-gradient(180deg,#b3f0d2,var(--done));color:#08241a;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 22px -8px rgba(134,224,180,.6)}
@@ -72,15 +72,15 @@ button.ghost{background:none;border-color:transparent}
 button.ghost:hover{background:var(--fill2);border-color:var(--line)}
 button.icon{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:none;border-color:transparent;color:var(--muted)}
 button.icon:hover{color:var(--ink);background:var(--fill);border-color:var(--line)}
-button.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgba(143,149,244,.3)}
-button.on:not(.icon):not(.pri):not(.swn button):not(.seg button){background:var(--acc-s);border-color:rgba(143,149,244,.4);color:var(--acc-hi)}
+button.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgb(var(--acc-c) / .3)}
+button.on:not(.icon):not(.pri):not(.swn button):not(.seg button){background:var(--acc-s);border-color:rgb(var(--acc-c) / .4);color:var(--acc-hi)}
 
 /* ---------- fields ---------- */
 input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:var(--r-ctl);padding:8px 12px;min-height:38px;
   transition:border-color var(--t1),box-shadow var(--t2),background var(--t1)}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.18)}
-input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(180,184,255,.6);box-shadow:0 0 0 3px var(--acc-s),0 0 20px -4px rgba(143,149,244,.5);background:rgba(10,11,26,.8)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgb(var(--acc-hi-c) / .6);box-shadow:0 0 0 3px var(--acc-s),0 0 20px -4px rgb(var(--acc-c) / .5);background:rgb(var(--night-c) / .8)}
 select{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
   background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat}
@@ -92,7 +92,7 @@ label{cursor:pointer}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:0;border-radius:50%;border:1.5px solid rgba(244,231,197,.55);background:none;padding:0;margin:0;vertical-align:-6px;cursor:pointer;flex:none;
   display:inline-grid;place-content:center;transition:background var(--t2),border-color var(--t2),box-shadow var(--t2),transform var(--t2) var(--spring)}
 input[type=checkbox]:hover{border-color:var(--cream);box-shadow:0 0 0 4px rgba(244,231,197,.07)}
-input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc);box-shadow:0 0 14px rgba(143,149,244,.55)}
+input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc);box-shadow:0 0 14px rgb(var(--acc-c) / .55)}
 input[type=checkbox]:checked::after{content:"";width:9px;height:5px;border:2px solid var(--acc-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg);animation:tick var(--t2) var(--spring)}
 input[type=checkbox]:active{transform:scale(.88)}
 input[type=checkbox]:focus{outline:none}
@@ -107,7 +107,7 @@ input[type=color]{padding:2px;width:38px;height:38px;border-radius:50%;cursor:po
 .seg{display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:var(--pill);padding:3px;gap:2px}
 .seg button{background:none;border:0;color:var(--muted);font-weight:600;font-size:13px;padding:5px 13px;min-height:30px;border-radius:var(--pill)}
 .seg button:hover{color:var(--ink);background:var(--fill2)}
-.seg button.on{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 14px -2px rgba(143,149,244,.6)}
+.seg button.on{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 14px -2px rgb(var(--acc-c) / .6)}
 .seg.wide{display:flex}.seg.wide button{flex:1}
 .seg.ch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:300px;flex:none}
 .seg.ch button,.seg.days button{padding-left:0;padding-right:0}
@@ -138,7 +138,7 @@ input[type=color]{padding:2px;width:38px;height:38px;border-radius:50%;cursor:po
 button.chip{color:var(--ink);font-size:13px;padding:5px 12px;min-height:30px}
 button.chip.sel{color:var(--acc-ink)}
 .bar{height:6px;background:var(--fill);border-radius:var(--pill);overflow:hidden}
-.bar>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--acc-hi));box-shadow:0 0 10px rgba(143,149,244,.6);transform-origin:left;animation:grow .9s var(--out) backwards}
+.bar>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--acc-hi));box-shadow:0 0 10px rgb(var(--acc-c) / .6);transform-origin:left;animation:grow .9s var(--out) backwards}
 @keyframes grow{from{transform:scaleX(0)}}
 .avatar{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:10.5px;font-weight:600;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .avs{display:inline-flex}.avs .avatar{margin-left:-6px;box-shadow:0 0 0 2px var(--night1)}.avs .avatar:first-child{margin-left:0}
@@ -168,7 +168,7 @@ button.chip.sel{color:var(--acc-ink)}
 
 /* the light under the pointer (ui.js sets --mx/--my and .lit on the card under it); .glass keeps ::after for it */
 .glass::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s;
-  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0),rgba(143,149,244,.10),transparent 60%);
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0),rgb(var(--acc-c) / .10),transparent 60%);
   -webkit-mask:linear-gradient(#000,#000);mask:linear-gradient(#000,#000)}
 .glass.lit::after{opacity:1}
 /* numbers that count: the final value reserves the width */

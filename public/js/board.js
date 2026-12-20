@@ -9,7 +9,7 @@ import { TeamButton } from './team.js';
 import { isLeaf, projectProgress, useCheck } from './tasks.js';
 import { Count } from './ui.js';
 
-const COLORS = ['#1971c2', '#0f5f5c', '#c2255c', '#e8590c', '#7048e8', '#2b8a3e', '#e67700', '#0c8599', '#868e96'];
+const COLORS = ['#1971c2', '#0f5f5c', '#c2255c', '#e8590c', '#5c7f3a', '#2b8a3e', '#e67700', '#0c8599', '#868e96'];
 
 export const writableCals = () => S.state.accounts.filter(a => a.kind === 'google').flatMap(a => a.calendars.filter(c => c.writable));
 // project → calendar (per user); shared = every member writes into the same Google calendar

@@ -11,7 +11,7 @@
 .nav .brand img{width:24px;height:24px;border-radius:6px}
 .nav .brand:hover{text-decoration:none;border-color:var(--edge-hi)}
 .tabs{position:relative;display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--pill);
-  background:rgba(13,15,31,.72);border:1px solid var(--edge);box-shadow:var(--card-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  background:rgb(var(--card-c) / .72);border:1px solid var(--edge);box-shadow:var(--card-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .tabs .tab{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 16px;border-radius:var(--pill);
   color:var(--muted);font-size:14px;font-weight:600;white-space:nowrap;transition:color var(--t2)}
 .tabs .tab:hover{color:var(--ink);text-decoration:none}
@@ -28,7 +28,7 @@
 .nav-r{margin-left:auto;display:flex;align-items:center;gap:var(--s2)}
 .nav-r a.icon{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:var(--muted);border:1px solid transparent;transition:color var(--t1),background var(--t1),border-color var(--t1)}
 .nav-r a.icon:hover{color:var(--ink);background:var(--fill);border-color:var(--line);text-decoration:none}
-.nav-r a.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgba(143,149,244,.32);box-shadow:0 0 16px -4px rgba(143,149,244,.6)}
+.nav-r a.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgb(var(--acc-c) / .32);box-shadow:0 0 16px -4px rgb(var(--acc-c) / .6)}
 .nav-r .me{position:relative;display:inline-flex;margin-left:var(--s1)}
 .nav-r .me .avatar{box-shadow:0 0 0 2px var(--night1),0 0 0 3px var(--edge-hi)}
 .sync{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--done);box-shadow:0 0 0 2px var(--night1),0 0 8px var(--done)}
@@ -40,7 +40,7 @@
 /* projects menu */
 .pmenu{position:relative;z-index:1}
 .pmenu .pop{position:absolute;top:calc(100% + 10px);left:0;width:300px;padding:var(--s3);z-index:60;transform-origin:20% 0;animation:popin .32s var(--spring);
-  background:var(--card),rgba(13,15,31,.92);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--pop-shadow)}
+  background:var(--card),rgb(var(--card-c) / .92);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--pop-shadow)}
 .pmenu .pop .chead{padding:2px 6px var(--s2)}
 .plist{display:flex;flex-direction:column;gap:2px;max-height:min(60vh,440px);overflow:auto;margin:0 -4px;padding:0 4px}
 .plist a{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:10px;color:var(--ink);font-size:14px}
@@ -48,7 +48,7 @@
 .plist a .ic{color:var(--faint)}
 .plist a .ct{font:500 12px/1 var(--f-mono);color:var(--muted);min-width:18px;text-align:right}
 .plist a:hover{background:var(--fill);text-decoration:none}
-.plist a.on{background:var(--acc-s);box-shadow:inset 0 0 0 1px rgba(143,149,244,.3)}
+.plist a.on{background:var(--acc-s);box-shadow:inset 0 0 0 1px rgb(var(--acc-c) / .3)}
 .pfoot{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid var(--line)}
 .pfoot .all{font-size:13px;font-weight:600;padding:0 10px}
 @keyframes popin{from{opacity:0;transform:translateY(-6px) scale(.96)}}
@@ -68,7 +68,7 @@
 
 /* pull to refresh */
 .ptr{position:absolute;left:50%;top:0;z-index:15;width:36px;height:36px;opacity:0;pointer-events:none;transform:translate(-50%,-34px);
-  border-radius:50%;background:var(--card),var(--card-bg);border:1px solid var(--edge-hi);box-shadow:0 0 20px -4px rgba(143,149,244,.6);display:grid;place-items:center}
+  border-radius:50%;background:var(--card),var(--card-bg);border:1px solid var(--edge-hi);box-shadow:0 0 20px -4px rgb(var(--acc-c) / .6);display:grid;place-items:center}
 .ptr i{display:block;width:16px;height:16px;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent}
 .ptr.spin i{transform:none;animation:ptr-spin .7s linear infinite!important}
 @keyframes ptr-spin{to{transform:rotate(360deg)}}
@@ -78,7 +78,7 @@
 .login form{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;padding:32px 28px;border-radius:24px;
   background:var(--card),var(--card-bg);border:1px solid var(--edge);box-shadow:var(--pop-shadow);animation:rise .6s var(--out) backwards}
 .login h1{font-size:24px;margin:0 0 14px;display:flex;flex-direction:column;align-items:center;gap:14px;font-weight:700}
-.login h1 img{width:64px;border-radius:16px;box-shadow:0 0 40px -6px rgba(143,149,244,.7)}
+.login h1 img{width:64px;border-radius:16px;box-shadow:0 0 40px -6px rgb(var(--acc-c) / .7)}
 .login input{font-size:16px;min-height:46px}
 .login button{font-size:16px;min-height:46px;margin-top:4px}
 
@@ -98,7 +98,7 @@
   .content.fixed{padding-bottom:calc(max(8px, env(safe-area-inset-bottom) - 12px) + 64px + 8px)}
   .content.fixed>.cal{margin:0 8px}
   .tabbar{display:flex;position:fixed;z-index:30;left:12px;right:12px;bottom:max(8px,calc(env(safe-area-inset-bottom) - 12px));height:64px;padding:5px;border-radius:32px;
-    background:rgba(13,15,31,.78);border:1px solid var(--edge);box-shadow:var(--pop-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+    background:rgb(var(--card-c) / .78);border:1px solid var(--edge);box-shadow:var(--pop-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
   .tabbar a{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:27px;
     font-size:10.5px;font-weight:600;color:var(--muted);transition:color var(--t2)}
   .tabbar a:hover{text-decoration:none}

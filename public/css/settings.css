@@ -21,7 +21,7 @@
 .set .grp-h .eyebrow{flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color var(--t2)}
 .set .grp-h .aside{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.2 var(--f-mono);color:var(--muted);letter-spacing:.01em}
 .set .grp-h .tile{transition:box-shadow var(--t3) var(--out),transform var(--t3) var(--spring)}
-.set .grp-h:hover .tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1px rgba(143,149,244,.4),0 0 16px -2px rgba(143,149,244,.55)}
+.set .grp-h:hover .tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1px rgb(var(--acc-c) / .4),0 0 16px -2px rgb(var(--acc-c) / .55)}
 .set .grp-c{display:grid;flex:none;margin-left:auto;color:var(--muted);transition:transform .55s var(--spring),color var(--t2)}
 .set .grp.open .grp-c{transform:rotate(90deg);color:var(--cream)}
 .set .grp.open .grp-h .tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),var(--acc-glow);transform:scale(1.04)}
@@ -55,7 +55,7 @@
 .set .hint{font-size:13px}
 .set .cell>.hint.mono,.set .cell>span.mono{font-size:12.5px;white-space:nowrap}
 .set .tag{flex:none;font:600 10px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:4px 8px;border-radius:var(--pill);border:1px solid var(--line2);white-space:nowrap}
-.set .tag.on{color:var(--acc-hi);border-color:rgba(143,149,244,.4);background:var(--acc-s)}
+.set .tag.on{color:var(--acc-hi);border-color:rgb(var(--acc-c) / .4);background:var(--acc-s)}
 
 /* wide value controls: one width, one right edge */
 .set .cell>select,
@@ -102,10 +102,10 @@
 .set .cell button.ghost:hover,.set .btnlink:hover{background:var(--fill);border-color:rgba(255,255,255,.2);text-decoration:none}
 .set .btnlink:active{transform:scale(.96)}
 .set .btnlink.off{opacity:.4;pointer-events:none}
-.set .cell button.ghost.on{background:var(--acc-s);border-color:rgba(143,149,244,.4);color:var(--acc-hi)}
+.set .cell button.ghost.on{background:var(--acc-s);border-color:rgb(var(--acc-c) / .4);color:var(--acc-hi)}
 .set .cell button.icon{flex:none;width:34px;height:34px;min-height:34px;background:var(--fill2);border:1px solid var(--line);color:var(--muted)}
 .set .cell button.icon:hover{background:var(--fill);border-color:var(--line2);color:var(--ink)}
-.set .cell a.icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:var(--acc-hi);background:var(--acc-s);border:1px solid rgba(143,149,244,.3)}
+.set .cell a.icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:var(--acc-hi);background:var(--acc-s);border:1px solid rgb(var(--acc-c) / .3)}
 .set .cell>input[type=checkbox]{margin-left:auto}
 .set .cell>input[type=checkbox]~input,.set .cell>button~input{margin-left:0}
 /* a row's details open with an arrow that turns */
@@ -117,8 +117,8 @@
   background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--acc-hi);font-size:14.5px;font-weight:600}
 .set .addrow:hover{background:none;border-color:var(--line);color:var(--ink)}
 .set .addrow:active:not(:disabled){transform:none}
-.set .addrow .ic{width:22px;height:22px;padding:4px;border-radius:50%;background:var(--acc-s);box-shadow:inset 0 0 0 1px rgba(143,149,244,.35);transition:transform var(--t3) var(--spring),box-shadow var(--t2)}
-.set .addrow:hover .ic{transform:rotate(90deg);box-shadow:inset 0 0 0 1px rgba(143,149,244,.6),0 0 14px -2px rgba(143,149,244,.6)}
+.set .addrow .ic{width:22px;height:22px;padding:4px;border-radius:50%;background:var(--acc-s);box-shadow:inset 0 0 0 1px rgb(var(--acc-c) / .35);transition:transform var(--t3) var(--spring),box-shadow var(--t2)}
+.set .addrow:hover .ic{transform:rotate(90deg);box-shadow:inset 0 0 0 1px rgb(var(--acc-c) / .6),0 0 14px -2px rgb(var(--acc-c) / .6)}
 .set .addrow.danger{color:var(--late)}
 .set .addrow.danger .ic{background:var(--late-s)}
 /* a small form under a row (password, ICS link, Vikunja, a new place) */
@@ -134,11 +134,11 @@
 .set .pic .avbtn{margin-left:0}
 .set .avbtn{flex:none;display:grid;place-items:center;padding:0;min-height:0;border:0;background:none;border-radius:50%;cursor:pointer;
   box-shadow:0 0 0 2px var(--night1),0 0 0 3px var(--edge-hi);transition:box-shadow var(--t2),transform var(--t2) var(--spring)}
-.set .avbtn:hover{background:none;box-shadow:0 0 0 2px var(--night1),0 0 0 3px var(--acc),0 0 18px -2px rgba(143,149,244,.6)}
+.set .avbtn:hover{background:none;box-shadow:0 0 0 2px var(--night1),0 0 0 3px var(--acc),0 0 18px -2px rgb(var(--acc-c) / .6)}
 .set .pic>button.ghost:first-of-type{margin-left:auto}
 .set .totp{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:6px 0 16px}
 .set .qr,.f2fa .qr{display:grid;place-items:center}
-.set .qr svg,.f2fa .qr svg{display:block;width:164px;height:164px;padding:8px;border-radius:14px;background:var(--ink);box-shadow:0 0 30px -8px rgba(143,149,244,.5)}
+.set .qr svg,.f2fa .qr svg{display:block;width:164px;height:164px;padding:8px;border-radius:14px;background:var(--ink);box-shadow:0 0 30px -8px rgb(var(--acc-c) / .5)}
 .set .totp-f{flex:1;min-width:200px;display:grid;gap:var(--s2);justify-items:start}
 .set .totp-f code{word-break:break-all;max-width:100%}
 .set .totp-f input{width:160px;font-family:var(--f-mono);letter-spacing:.2em;text-align:center}
@@ -180,7 +180,7 @@
 .set .rk .rkn{flex:none;width:18px;text-align:right;font-size:12px;color:var(--faint)}
 .set .rk.tasks .rkl{color:var(--muted)}
 .set .rk .handle{touch-action:none;cursor:grab;background:none;border-color:transparent}
-.set .rk.drag{position:relative;z-index:2;background:var(--card),var(--card-bg);box-shadow:0 0 0 1px rgba(143,149,244,.45),0 12px 30px -10px rgba(0,0,0,.8),0 0 24px -8px rgba(143,149,244,.6);
+.set .rk.drag{position:relative;z-index:2;background:var(--card),var(--card-bg);box-shadow:0 0 0 1px rgb(var(--acc-c) / .45),0 12px 30px -10px rgba(0,0,0,.8),0 0 24px -8px rgb(var(--acc-c) / .6);
   transform:scale(1.015);margin:0 -10px;padding-left:10px;padding-right:10px;border-top-color:transparent}
 .set .rk.drag+.rk{border-top-color:transparent}
 .set .rk.drag .handle{cursor:grabbing;color:var(--acc-hi)}
@@ -230,7 +230,7 @@
 .set .swatches button,.bk .swatches button{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:50%;border:0;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:box-shadow var(--t2),transform var(--t3) var(--spring)}
 .set .swatches button:hover{transform:scale(1.1)}
-.set .swatches button.on{box-shadow:0 0 0 2px var(--night1),0 0 0 4px var(--acc),0 0 18px -2px rgba(143,149,244,.6);transform:scale(1.06)}
+.set .swatches button.on{box-shadow:0 0 0 2px var(--night1),0 0 0 4px var(--acc),0 0 18px -2px rgb(var(--acc-c) / .6);transform:scale(1.06)}
 .set .tset .swatches button:first-child{font:700 12px var(--f-mono);color:var(--muted);background:var(--fill)}
 .set .ord{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
 .set .tset .ord button.icon{width:30px;height:30px;min-height:30px}
@@ -241,7 +241,7 @@
 :is(.set,.bk) .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 :is(.set,.bk) .chipb{min-height:30px;padding:5px 12px;border-radius:var(--pill);background:var(--fill2);border:1px solid var(--line2);color:var(--ink);font-size:13px;font-weight:500}
 :is(.set,.bk) .chipb:hover{background:var(--fill)}
-:is(.set,.bk) .chipb.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600;box-shadow:0 0 14px -2px rgba(143,149,244,.6)}
+:is(.set,.bk) .chipb.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600;box-shadow:0 0 14px -2px rgb(var(--acc-c) / .6)}
 .set .cell .dot,.bk .cell .dot{width:8px;height:8px;background:var(--faint);color:transparent;box-shadow:none}
 .set .cell .dot.on,.bk .cell .dot.on{background:var(--done);color:var(--done);box-shadow:0 0 10px -1px var(--done)}
 .bk .bkl .lbl{display:flex;align-items:center;gap:10px;min-width:0}
@@ -254,8 +254,8 @@
 .bk .slots{margin-top:12px;max-height:46vh;overflow:auto}
 .bk .slots .tday{font:600 10.5px/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:14px 2px 8px}
 .bk .srow{display:flex;flex-wrap:wrap;gap:6px}
-.bk .slot{min-height:32px;padding:5px 12px;border-radius:var(--pill);font-size:13px;font-weight:600;background:var(--acc-s);border:1px solid rgba(143,149,244,.35);color:var(--acc-hi)}
-.bk .slot:hover{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 16px -2px rgba(143,149,244,.6)}
+.bk .slot{min-height:32px;padding:5px 12px;border-radius:var(--pill);font-size:13px;font-weight:600;background:var(--acc-s);border:1px solid rgb(var(--acc-c) / .35);color:var(--acc-hi)}
+.bk .slot:hover{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 16px -2px rgb(var(--acc-c) / .6)}
 .bk .slot.good{background:var(--fill2);border-color:var(--line2);color:var(--ink)}
 
 /* ---------- Commands ---------- */
@@ -320,7 +320,7 @@
 .set table.tab tr.sub td{border-top:0;padding-top:0;white-space:normal}
 .set table.tab td.av{width:40px}
 .set table.tab button.ghost{min-height:30px;padding:4px 12px;font-size:13px;background:var(--fill2);border:1px solid var(--line2)}
-.set table.tab button.ghost.on{background:var(--acc-s);border-color:rgba(143,149,244,.4);color:var(--acc-hi)}
+.set table.tab button.ghost.on{background:var(--acc-s);border-color:rgb(var(--acc-c) / .4);color:var(--acc-hi)}
 .set table.users{min-width:780px}
 .set table.log{min-width:760px;font-size:13.5px}
 .set table.log td{padding-top:8px;padding-bottom:8px}
@@ -350,21 +350,21 @@
 .set details.files summary .ic{color:var(--muted);transition:transform var(--t3) var(--spring)}
 .set details.files[open] summary .ic{transform:rotate(90deg)}
 .set details.files .kv{animation:rise .35s var(--out)}
-.set .card.made{border-color:rgba(143,149,244,.4);box-shadow:var(--card-shadow),0 0 30px -12px rgba(143,149,244,.6)}
+.set .card.made{border-color:rgb(var(--acc-c) / .4);box-shadow:var(--card-shadow),0 0 30px -12px rgb(var(--acc-c) / .6)}
 
 /* ---------- setup assistant: steps on a line, one card, Back / Next ---------- */
 .set.setup{width:min(100%,calc(680px + 2 * var(--gutter)));padding-top:var(--s2)}
 .set .sp-prog{position:relative;display:flex;justify-content:space-between;align-items:center;margin:0 0 var(--s5);padding:0 2px}
 .set .sp-line{position:absolute;left:20px;right:20px;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:var(--fill3);overflow:hidden}
-.set .sp-line b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--acc-hi));box-shadow:0 0 10px rgba(143,149,244,.7);
+.set .sp-line b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--acc-hi));box-shadow:0 0 10px rgb(var(--acc-c) / .7);
   transform-origin:left;transition:transform .7s var(--spring)}
 .set .sp-dot{position:relative;z-index:1;width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background:var(--card-bg);border:1.5px solid var(--line2);
   color:var(--muted);font-size:12px;font-weight:600;transition:background var(--t2),border-color var(--t2),color var(--t2),box-shadow var(--t3),transform var(--t3) var(--spring)}
 .set .sp-dot:hover{background:var(--fill);border-color:rgba(255,255,255,.3);color:var(--ink)}
-.set .sp-dot.done{background:linear-gradient(180deg,var(--acc-hi),var(--acc));border-color:transparent;color:var(--acc-ink);box-shadow:0 0 16px -2px rgba(143,149,244,.7)}
+.set .sp-dot.done{background:linear-gradient(180deg,var(--acc-hi),var(--acc));border-color:transparent;color:var(--acc-ink);box-shadow:0 0 16px -2px rgb(var(--acc-c) / .7)}
 .set .sp-dot.on{transform:scale(1.14);border-color:var(--cream);color:var(--cream);box-shadow:0 0 0 5px rgba(244,231,197,.08),0 0 20px -4px rgba(244,231,197,.5)}
 .set button.sp-dot.on{background:var(--card-bg)}
-.set button.sp-dot.on.done{background:linear-gradient(180deg,var(--acc-hi),var(--acc));color:var(--acc-ink);box-shadow:0 0 0 2px var(--night1),0 0 0 4px var(--cream),0 0 20px -2px rgba(143,149,244,.7)}
+.set button.sp-dot.on.done{background:linear-gradient(180deg,var(--acc-hi),var(--acc));color:var(--acc-ink);box-shadow:0 0 0 2px var(--night1),0 0 0 4px var(--cream),0 0 20px -2px rgb(var(--acc-c) / .7)}
 .set .sp-card{padding:22px 26px 26px}
 .set .sp-card.fwd{animation:sp-in .5s var(--out)}
 .set .sp-card.back{animation:sp-back .5s var(--out)}
