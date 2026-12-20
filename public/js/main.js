@@ -13,6 +13,7 @@ import { openTask } from './taskedit.js';
 import { I } from './icons.js';
 import { FilesButton } from './files.js';
 import { passkeysSupported, getPasskey } from './passkey.js';
+import { Glide } from './ui.js';
 
 document.documentElement.dataset.theme = 'dark';   // dark only for now (wall display, consistency)
 // Chrome (Android, desktop) offers installing the web app: kept for the Install button in the setup assistant
@@ -86,10 +87,28 @@ function Login() {
 }
 
 const NAV = [['now', 'now', 'Now'], ['calendar', 'calendar', 'Calendar'], ['tasks', 'list', 'Tasks']];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Projects in the top bar: a pill that opens the list (each with its color and open count), New Project, All Projects
+function ProjMenu({ page, cur, open: openCount }) {
+  const st = S.state, [open, setOpen] = useState(false), ref = useRef();
+  const projects = st.projects.filter(p => !p.archived), p = page === 'project' ? projects.find(x => x.id === cur) || st.projects.find(x => x.id === cur) : null;
+  useEffect(() => { if (!open) return;
+    const out = e => { if (!ref.current?.contains(e.target)) setOpen(false); }, key = e => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('pointerdown', out); addEventListener('keydown', key); addEventListener('hashchange', () => setOpen(false), { once: true });
+    return () => { removeEventListener('pointerdown', out); removeEventListener('keydown', key); }; }, [open]);
+  return html`<div class="pmenu" ref=${ref}>
+    <a href="#/projects" class=${'tab' + (page === 'project' || page === 'projects' ? ' on' : '') + (open ? ' open' : '')} aria-haspopup="menu" aria-expanded=${open}
+      onClick=${e => { e.preventDefault(); setOpen(!open); }}>${p ? html`<span class="dot" style=${{ background: p.color }}></span>` : I('folder', 17)}<span class="lbl">${p ? p.name : 'Projects'}</span>${I('down', 14)}</a>
+    ${open && html`<div class="pop glass" role="menu">
+      <div class="chead"><span class="eyebrow">Projects</span><span class="aside">${projects.length}</span></div>
+      <div class="plist">${projects.map(x => html`<a role="menuitem" href=${'#/project/' + x.id} class=${p && p.id === x.id ? 'on' : ''} onClick=${() => setOpen(false)}>
+        <span class="dot" style=${{ background: x.color }}></span><span class="lbl">${x.name}</span>${x.members.length > 1 ? I('people', 14) : ''}<span class="ct">${openCount(x.id) || ''}</span></a>`)}</div>
+      <div class="pfoot"><button class="ghost" onClick=${() => { setOpen(false); projectSettings(null); }}>${I('plus', 16)}New Project</button><a href="#/projects" class="all" onClick=${() => setOpen(false)}>All Projects</a></div>
+    </div>`}
+  </div>`;
+}
 function Shell() {
   const st = useStore(), r = st.route.replace(/^#\/?/, '').split(/[/?]/);
-  const [menu, setMenu] = useState(false), [mini, setMini] = useState(() => { try { return localStorage.getItem('side-mini') === '1'; } catch { return false; } });
-  const toggle = () => { if (matchMedia('(max-width:860px)').matches) return setMenu(true); setMini(!mini); try { localStorage.setItem('side-mini', mini ? '0' : '1'); } catch {} };
   const page = r[0] || 'now';
   let view, title;
   if (page === 'calendar') { view = html`<${CalendarView}/>`; title = 'Calendar'; }
@@ -100,34 +119,39 @@ function Shell() {
   else if (page === 'setup') { view = html`<${SetupView}/>`; title = 'Welcome'; }
   else if (page === 'admin' && st.me.is_admin) { view = html`<${AdminView} key=${st.route}/>`; title = 'Administration'; }
   else { view = html`<${NowView}/>`; title = 'Now'; }
+  // a new page: its cards rise one after another (only while this class is on)
+  const ck = page + '/' + (r[1] || ''), [enter, setEnter] = useState(true);
+  useEffect(() => { document.documentElement.dataset.page = page; setEnter(true); const t = setTimeout(() => setEnter(false), 1200); return () => clearTimeout(t); }, [ck]);
   const open = st.tasks.filter(t => t.status !== 'done' && !['chapter', 'section'].includes(t.meta?.level));
+  const openOf = id => open.filter(t => t.project_id === id).length;
   const late = st.tasks.filter(t => t.sched?.late && t.status !== 'done').length;
-  const projects = st.projects.filter(p => !p.archived);
   const errs = st.accounts.filter(a => a.status !== 'ok').length;
-  const link = (href, ic, label, on, ct, cls) => html`<a href=${href} class=${on ? 'on' : ''} title=${label} onClick=${() => setMenu(false)}>${I(ic)}<span class="lbl">${label}</span>${ct ? html`<span class=${'ct ' + (cls || '')}>${ct}</span>` : ''}</a>`;
-  return html`<div class=${'shell' + (mini ? ' mini' : '')}>
-    <nav class=${'side' + (menu ? ' open' : '')}>
-      <div class="brand"><img src="/icon.svg" alt=""/><span class="lbl">Smart Calendar</span></div>
-      ${NAV.map(([k, ic, l]) => link('#/' + k, ic, l, page === k, k === 'tasks' && late ? late : '', 'late'))}
-      <div class="sec"><span class="lbl">Projects</span> <button title="New Project" onClick=${() => projectSettings(null)}>${I('plus', 16)}</button></div>
-      ${projects.map(p => html`<a href=${'#/project/' + p.id} class=${page === 'project' && +r[1] === p.id ? 'on' : ''} title=${p.name} onClick=${() => setMenu(false)}><span class="dot" style=${{ background: p.color }}></span><span class="lbl">${p.name}</span>
-        <span class="ct">${p.members.length > 1 ? I('people', 14) : ''} ${open.filter(t => t.project_id === p.id).length || ''}</span></a>`)}
-      <div class="sidebot">
-        ${link('#/settings', 'gear', 'Settings', page === 'settings', errs ? I('warn', 14) : '', 'late')}
-        ${st.me.is_admin && link('#/admin', 'shield', 'Administration', page === 'admin')}
+  const d = new Date(), eyebrow = page === 'project' ? 'Project' : page === 'admin' ? 'Server' : `${WD[d.getDay()]} · ${d.getDate()} ${MON[d.getMonth()]}`;
+  const project = page === 'project' ? st.projects.find(x => x.id === +r[1]) : null;
+  return html`<div class="shell">
+    <header class="nav">
+      <a class="brand" href="#/now" title="Smart Calendar"><img src="/icon.svg" alt=""/></a>
+      <nav class="tabs"><${Glide} item=".tab.on"/>
+        ${NAV.map(([k, ic, l]) => html`<a href=${'#/' + k} class=${'tab' + (page === k ? ' on' : '')}>${I(ic, 17)}<span class="lbl">${l}</span>${k === 'tasks' && late ? html`<span class="ct late">${late}</span>` : ''}</a>`)}
+        <${ProjMenu} page=${page} cur=${+r[1]} open=${openOf}/>
+      </nav>
+      <div class="nav-r">
+        ${st.me.is_admin && html`<a href="#/admin" class=${'icon' + (page === 'admin' ? ' on' : '')} title="Administration">${I('shield', 19)}</a>`}
+        <a href="#/settings" class=${'icon' + (page === 'settings' ? ' on' : '')} title="Settings">${I('gear', 19)}${errs ? html`<i class="badge warn"></i>` : ''}</a>
+        <span class="me" title=${st.me.name + (st.sync === 'live' ? '' : ' · Reconnecting')}><${Avatar} id=${st.me.id} size=${30}/><span class=${'sync' + (st.sync !== 'live' ? ' bad' : '')}></span></span>
       </div>
-      <div class="foot"><${Avatar} id=${st.me.id}/><span class="lbl">${st.me.name}</span><span class="grow"></span><span class=${'sync' + (st.sync !== 'live' ? ' bad' : '')} title=${st.sync === 'live' ? 'Connected' : 'Reconnecting'}></span></div>
-    </nav>
-    ${menu && html`<div style="position:fixed;inset:0;z-index:55" onClick=${() => setMenu(false)}></div>`}
+    </header>
     <div class="main">
-      <div class="top"><button class="icon" title="Sidebar" onClick=${toggle}>${I('menu', 20)}</button><h1>${title}</h1>${page === 'now' && html`<${NowStats}/>`}
-        <div class="r">${page === 'project' && html`<${FilesButton} project=${st.projects.find(x => x.id === +r[1])}/>`}<${InboxButton}/>${!['settings', 'admin', 'setup'].includes(page) && html`<button class="pri newtask" title="New Task (N)" onClick=${() => newMenu(page === 'project' ? { project_id: +r[1] } : {})}>${I('plus', 22, { w: 2 })}<span class="lbl">New</span></button>`}</div></div>
+      <div class="top">
+        <div class="ttl"><span class="eyebrow">${eyebrow}</span><h1>${project ? html`<span class="dot" style=${{ background: project.color }}></span>` : ''}${title}</h1></div>
+        ${page === 'now' && html`<${NowStats}/>`}
+        <div class="r">${page === 'project' && html`<${FilesButton} project=${project}/>`}<${InboxButton}/>${!['settings', 'admin', 'setup'].includes(page) && html`<button class="pri newtask" title="New Task (N)" onClick=${() => newMenu(page === 'project' ? { project_id: +r[1] } : {})}>${I('plus', 20, { w: 2 })}<span class="lbl">New</span></button>`}</div></div>
       <${Pull}/>
-      <div class=${'content' + (page === 'calendar' ? ' fixed' : '')}>${view}</div>
+      <div class=${'content' + (page === 'calendar' ? ' fixed' : '') + (enter ? ' enter' : '')} data-page=${page}>${view}</div>
     </div>
-    <div class="tabbar">${NAV.map(([k, ic, l]) => html`<a href=${'#/' + k} class=${page === k ? 'on' : ''}>${I(ic, 22)}${l}</a>`)}
-      <a href="#/projects" class=${page === 'project' || page === 'projects' ? 'on' : ''}>${I('folder', 22)}Projects</a>
-      <a href="#/settings" class=${page === 'settings' ? 'on' : ''}>${I('gear', 22)}Settings</a></div>
+    <nav class="tabbar"><${Glide}/>${NAV.map(([k, ic, l]) => html`<a href=${'#/' + k} class=${page === k ? 'on' : ''}>${I(ic, 22)}<span>${l}</span></a>`)}
+      <a href="#/projects" class=${page === 'project' || page === 'projects' ? 'on' : ''}>${I('folder', 22)}<span>Projects</span></a>
+      <a href="#/settings" class=${page === 'settings' || page === 'admin' ? 'on' : ''}>${I('gear', 22)}<span>Settings</span></a></nav>
   </div>`;
 }
 
@@ -141,7 +165,7 @@ function Pull() {
     // the calendar itself doesn't move (no rubber band there): only the spinner comes down
     const scrollerOf = t => t.closest('.cscroll, .mscroll, .calbody, .now>section, .ol>section') || el();
     const start = e => {
-      if (busy || e.touches.length !== 1 || e.target.closest('.ev, .modalbg, .side, .tabbar, input, textarea, select')) { y0 = null; return; }
+      if (busy || e.touches.length !== 1 || e.target.closest('.ev, .modalbg, .nav, .tabbar, input, textarea, select')) { y0 = null; return; }
       y0 = scrollerOf(e.target).scrollTop <= 0 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; d = 0;
     };
     const move = e => { if (y0 == null) return; d = e.touches[0].clientY - y0;
