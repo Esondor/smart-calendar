@@ -30,11 +30,11 @@
 .nav-r a.icon:hover{color:var(--ink);background:var(--fill);border-color:var(--line);text-decoration:none}
 .nav-r a.icon.on{color:var(--acc-hi);background:var(--acc-s);border-color:rgba(143,149,244,.32);box-shadow:0 0 16px -4px rgba(143,149,244,.6)}
 .nav-r .me{position:relative;display:inline-flex;margin-left:var(--s1)}
-.nav-r .me .avatar{box-shadow:0 0 0 2px var(--bg1),0 0 0 3px var(--edge-hi)}
-.sync{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--done);box-shadow:0 0 0 2px var(--bg1),0 0 8px var(--done)}
-.sync.bad{background:var(--late);box-shadow:0 0 0 2px var(--bg1),0 0 8px var(--late)}
+.nav-r .me .avatar{box-shadow:0 0 0 2px var(--night1),0 0 0 3px var(--edge-hi)}
+.sync{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--done);box-shadow:0 0 0 2px var(--night1),0 0 8px var(--done)}
+.sync.bad{background:var(--late);box-shadow:0 0 0 2px var(--night1),0 0 8px var(--late)}
 .inboxb,.top .r button.icon{position:relative}
-.badge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--late);color:#fff;font:700 10px/16px var(--f-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bg1)}
+.badge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--late);color:#fff;font:700 10px/16px var(--f-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--night1)}
 .badge.warn{min-width:9px;width:9px;height:9px;padding:0;top:6px;right:6px;background:var(--warn)}
 
 /* projects menu */

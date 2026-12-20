@@ -241,7 +241,7 @@ li.itm:hover .sk,.card:hover .sk,:is(li.itm,.card) .sk:focus-visible{opacity:1}
 .cards{flex:1;min-height:48px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:10px;padding:2px 2px 10px;margin:0 -2px}
 .cards>.card{position:relative;flex:none;padding:12px 12px 12px 14px;min-width:0;border-radius:15px;background:var(--fill2);border:1px solid var(--line2);cursor:grab;
   transition:transform .35s var(--spring),box-shadow var(--t2),border-color var(--t2),background var(--t2),opacity var(--t2),margin-top .32s var(--spring)}
-.card:hover{transform:translateY(-2px);background:var(--fill);border-color:var(--edge-hi);box-shadow:0 14px 28px -14px color-mix(in oklab,var(--bg0) 90%,transparent)}
+.card:hover{transform:translateY(-2px);background:var(--fill);border-color:var(--edge-hi);box-shadow:0 14px 28px -14px color-mix(in oklab,var(--night0) 90%,transparent)}
 .card:active{cursor:grabbing}
 .card .ct{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.35}
 .card .ct input{margin-top:-1px}
@@ -439,7 +439,7 @@ details.rtp ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--muted
 .wo-u+.wo-u::before{content:"";position:absolute;top:0;left:48px;right:8px;border-top:1px solid var(--line)}
 .wo-u:hover{background:var(--fill2)}
 .wo-u:hover::before,.wo-u:hover+.wo-u::before,.wo-u.drag::before,.wo-u.drag+.wo-u::before{opacity:0}
-.wo-u.drag{z-index:3;background:color-mix(in oklab,var(--acc) 18%,var(--card-bg));box-shadow:0 0 0 1px color-mix(in oklab,var(--acc) 50%,transparent),0 18px 36px -14px color-mix(in oklab,var(--bg0) 90%,transparent),0 0 28px -8px var(--acc)}
+.wo-u.drag{z-index:3;background:color-mix(in oklab,var(--acc) 18%,var(--card-bg));box-shadow:0 0 0 1px color-mix(in oklab,var(--acc) 50%,transparent),0 18px 36px -14px color-mix(in oklab,var(--night0) 90%,transparent),0 0 28px -8px var(--acc)}
 .wo-n{flex:none;width:28px;display:flex;justify-content:flex-end;font-size:12px;color:var(--muted)}
 .wo-u.done .wo-n{color:var(--acc-hi)}
 .wo-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}

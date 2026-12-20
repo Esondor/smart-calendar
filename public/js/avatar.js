@@ -162,8 +162,8 @@ async function setPicture(data) {
 }
 export function PictureCell() {
   const me = S.state.me;
-  return html`<div class="cell"><span>Picture</span><span class="row" style="gap:10px;flex:none">
-    <button type="button" class="avbtn" title="Change picture" onClick=${choosePicture}><${Avatar} u=${me} size=${40}/></button>
+  return html`<div class="cell pic"><span>Picture</span>
     ${me.avatar && html`<button type="button" class="ghost" onClick=${() => setPicture(null)}>Remove</button>`}
-    <button type="button" class="ghost" onClick=${choosePicture}>${me.avatar ? 'Change' : 'Choose'}</button></span></div>`;
+    <button type="button" class="ghost" onClick=${choosePicture}>${me.avatar ? 'Change' : 'Choose'}</button>
+    <button type="button" class="avbtn" title="Change picture" onClick=${choosePicture}><${Avatar} u=${me} size=${40}/></button></div>`;
 }

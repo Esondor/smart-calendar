@@ -15,21 +15,17 @@ const HOW = {
 function Install() {
   const [, tick] = useState(0), [os, setOs] = useState(isIos ? 'ios' : isAndroid ? 'android' : 'desktop');
   useEffect(() => { const f = () => tick(x => x + 1); addEventListener('installable', f); return () => removeEventListener('installable', f); }, []);
-  if (standalone) return html`<div class="hint">Installed.</div>`;
+  if (standalone) return html`<div class="sp-done">${I('check', 16, { w: 2.4 })}<span>Installed.</span></div>`;
   const prompt = window.installPrompt;
   return html`<div>
-    ${prompt && html`<button class="pri" style="font-size:15px;padding:9px 16px;margin-bottom:10px" onClick=${async () => { await prompt.prompt(); window.installPrompt = null; tick(x => x + 1); }}>${I('plus', 16)}Install</button>`}
-    <div style="margin-bottom:8px"><${SwitchN} opts=${Object.entries(HOW).map(([k, [label]]) => [k, label])} value=${os} set=${setOs}/></div>
+    ${prompt && html`<button class="pri big" onClick=${async () => { await prompt.prompt(); window.installPrompt = null; tick(x => x + 1); }}>${I('plus', 16)}Install</button>`}
+    <${SwitchN} wide opts=${Object.entries(HOW).map(([k, [label]]) => [k, label])} value=${os} set=${setOs}/>
     ${HOW[os][1]}
   </div>`;
 }
 
-function Step({ n, title, done, children }) {
-  return html`<div class="box"><div class="row" style="margin-bottom:${children ? 10 : 0}px">
-    <span class="avatar" style=${{ background: done ? 'var(--done)' : 'var(--fill)', color: done ? '#fff' : 'var(--muted)', width: '24px', height: '24px', fontSize: '12px' }}>${done ? I('check', 14, { w: 2.6 }) : n}</span>
-    <b style="font-size:16px">${title}</b></div>${children}</div>`;
-}
-
+// the assistant: one step at a time in a card, the steps as dots on a line above (done ones filled), Back and Next below.
+// It opens on the first step not done yet (after signing in with Google it comes back here and goes on).
 export default function SetupView() {
   const st = S.state, s = st.settings, accs = st.accounts;
   useEffect(() => { load(['accounts']); }, []);
@@ -49,29 +45,48 @@ export default function SetupView() {
   const PRESETS = [['Evenings & Weekends', { 0: we, 1: ev, 2: ev, 3: ev, 4: ev, 5: ev, 6: we }], ['Weekends', { 0: we, 6: we }], ['Evenings', { 1: ev, 2: ev, 3: ev, 4: ev, 5: ev }]];
   const curPreset = PRESETS.find(([, h]) => JSON.stringify(h) === JSON.stringify(Object.fromEntries(Object.entries(s.hours.personal || {}).filter(([, v]) => v))))?.[0];
 
-  return html`<div class="set" style="max-width:620px">
-    <${Step} n="1" title="Install the App" done=${!!standalone}><${Install}/></${Step}>
-    <${Step} n="2" title="Google Calendar" done=${g.length > 0}>
-      ${!st.google ? html`<p class="hint" style="margin:0">${st.me.is_admin ? html`Not configured. <a href="#/admin/server">Set up</a>` : 'Not configured by the administrator yet.'}</p>`
-      : g.length ? html`<div class="hint">${g.map(a => a.label).join(', ')}</div>`
-      : html`<button class="pri" style="font-size:15px;padding:9px 16px" onClick=${() => { location.href = '/api/google/connect'; }}>Sign in with Google</button>
-        <p class="hint" style="margin:10px 0 0">If Google shows “unverified app”, choose Advanced, then Continue.</p>`}
-    </${Step}>
-    ${g.length > 0 && html`<${Step} n="3" title="Calendars That Block Time" done=${cals.some(c => c.use_busy)}>
-      ${cals.filter(c => !c.is_plan).map(c => html`<label class="calrow"><input type="checkbox" class="sq" checked=${!!c.use_busy} onChange=${e => run(() => patch('/api/calendars/' + c.id, { use_busy: e.target.checked }))}/><span class="sw" style=${{ background: c.color || '#999' }}></span>${c.name}</label>`)}
-      ${plan && html`<p class="hint" style="margin:10px 0 0">Planned tasks appear in “${plan.name}”.${isIos || /Mac/.test(navigator.userAgent) ? html` <a href="https://calendar.google.com/calendar/syncselect" target="_blank" rel="noopener">Show in Apple Calendar</a>` : ''}</p>`}
-      <div class="row" style="margin-top:12px"><input type="url" class="grow" placeholder="Outlook / Exchange ICS link (optional)" value=${ics} onInput=${e => setIcs(e.target.value)}/>
-        <button disabled=${!ics || busy} onClick=${() => run(async () => { const r = await post('/api/accounts/ics', { label: 'Work', url: ics }); if (r.status !== 'ok') throw new Error(r.error); setIcs(''); }, 'Added')}>Add</button></div>
-    </${Step}>`}
-    <${Step} n=${g.length ? 4 : 3} title="Time for Chores" done=${!!curPreset}>
-      <${SwitchN} opts=${PRESETS.map(([name]) => [name, name])} value=${curPreset} set=${name => run(() => putSettings({ hours: { ...s.hours, personal: PRESETS.find(p => p[0] === name)[1] } }))}/>
-      ${!curPreset && html`<p class="hint" style="margin:8px 0 0">Custom – see Settings.</p>`}
-    </${Step}>
-    <${Step} n=${g.length ? 5 : 4} title="Reminders" done=${push === 'on'}>
-      ${push === 'on' ? null : isIos && !standalone ? html`<p class="hint" style="margin:0">Install the app first (step 1), then turn reminders on there.</p>`
-      : !window.isSecureContext ? html`<p class="hint" style="margin:0">Requires HTTPS.</p>`
-      : html`<button onClick=${enablePush}>${I('bell', 16)}Turn On</button>`}
-    </${Step}>
-    <div class="row" style="justify-content:flex-end"><button class="pri" style="font-size:15px;padding:9px 20px" onClick=${async () => { await putSettings({ onboarded: true }); location.hash = '#/now'; }}>${g.length ? 'Done' : 'Skip'}</button></div>
+  const steps = [
+    { k: 'install', icon: 'download', title: 'Install the App', done: !!standalone, body: html`<${Install}/>` },
+    { k: 'google', icon: 'calendar', title: 'Google Calendar', done: g.length > 0, body:
+      !st.google ? html`<p class="hint">${st.me.is_admin ? html`Not configured. <a href="#/admin/server">Set up</a>` : 'Not configured by the administrator yet.'}</p>`
+      : g.length ? html`<div class="sp-done">${I('check', 16, { w: 2.4 })}<span>${g.map(a => a.label).join(', ')}</span></div>`
+      : html`<button class="pri big" onClick=${() => { location.href = '/api/google/connect'; }}>Sign in with Google</button>
+        <p class="hint">If Google shows “unverified app”, choose Advanced, then Continue.</p>` },
+    g.length > 0 && { k: 'cals', icon: 'block', title: 'Calendars That Block Time', done: cals.some(c => c.use_busy), body: html`
+      <div class="sp-cals">${cals.filter(c => !c.is_plan).map(c => html`<label class="calrow"><input type="checkbox" class="sq" checked=${!!c.use_busy} onChange=${e => run(() => patch('/api/calendars/' + c.id, { use_busy: e.target.checked }))}/><span class="sw" style=${{ background: c.color || '#999' }}></span><span class="nm">${c.name}</span></label>`)}</div>
+      ${plan && html`<p class="hint">Planned tasks appear in “${plan.name}”.${isIos || /Mac/.test(navigator.userAgent) ? html` <a href="https://calendar.google.com/calendar/syncselect" target="_blank" rel="noopener">Show in Apple Calendar</a>` : ''}</p>`}
+      <div class="formrow"><input type="url" placeholder="Outlook / Exchange ICS link (optional)" value=${ics} onInput=${e => setIcs(e.target.value)}/>
+        <button disabled=${!ics || busy} onClick=${() => run(async () => { const r = await post('/api/accounts/ics', { label: 'Work', url: ics }); if (r.status !== 'ok') throw new Error(r.error); setIcs(''); }, 'Added')}>Add</button></div>` },
+    { k: 'chores', icon: 'clock', title: 'Time for Chores', done: !!curPreset, body: html`
+      <${SwitchN} wide opts=${PRESETS.map(([name]) => [name, name])} value=${curPreset} set=${name => run(() => putSettings({ hours: { ...s.hours, personal: PRESETS.find(p => p[0] === name)[1] } }))}/>
+      ${!curPreset && html`<p class="hint">Custom – see Settings.</p>`}` },
+    { k: 'push', icon: 'bell', title: 'Reminders', done: push === 'on', body:
+      push === 'on' ? html`<div class="sp-done">${I('check', 16, { w: 2.4 })}<span>On</span></div>` : isIos && !standalone ? html`<p class="hint">Install the app first (step 1), then turn reminders on there.</p>`
+      : !window.isSecureContext ? html`<p class="hint">Requires HTTPS.</p>`
+      : html`<button class="pri big" onClick=${enablePush}>${I('bell', 16)}Turn On</button>` },
+  ].filter(Boolean);
+  // the step shown is kept by its name: the calendars step comes and goes with a Google account
+  const [at, setAt] = useState(() => (steps.find(x => !x.done) || steps[steps.length - 1]).k), [dir, setDir] = useState(1);
+  const i = Math.max(0, steps.findIndex(x => x.k === at)), cur = steps[i], last = i === steps.length - 1, nDone = steps.filter(x => x.done).length;
+  const goTo = k => { if (k === i) return; setDir(k > i ? 1 : -1); setAt(steps[k].k); };
+  const finish = async () => { await putSettings({ onboarded: true }); location.hash = '#/now'; };
+
+  return html`<div class="set setup">
+    <div class="sp-prog" style=${{ '--n': steps.length, '--i': i, '--d': nDone }}>
+      <i class="sp-line"><b style=${{ transform: `scaleX(${steps.length > 1 ? i / (steps.length - 1) : 1})` }}></b></i>
+      ${steps.map((x, k) => html`<button type="button" class=${'sp-dot' + (x.done ? ' done' : '') + (k === i ? ' on' : '')} title=${x.title} aria-label=${x.title} aria-current=${k === i ? 'step' : null} onClick=${() => goTo(k)}>
+        ${x.done ? I('check', 13, { w: 2.6 }) : html`<span class="mono">${k + 1}</span>`}</button>`)}
+    </div>
+    <section class=${'glass sp-card ' + (dir > 0 ? 'fwd' : 'back')} key=${cur.k}>
+      <div class="chead"><span class="tile">${I(cur.icon, 16)}</span><span class="eyebrow">Step ${i + 1} of ${steps.length}</span><span class="aside">${cur.done ? 'Done' : ''}</span></div>
+      <div class="sp-title">${cur.title}</div>
+      <div class="sp-body">${cur.body}</div>
+    </section>
+    <div class="sp-nav">
+      ${i > 0 ? html`<button onClick=${() => goTo(i - 1)}>${I('left', 15)}Back</button>` : html`<span></span>`}
+      <span class="sp-count mono">${nDone} / ${steps.length}</span>
+      <span class="sp-r">${!last && html`<button class="ghost" onClick=${finish}>${g.length ? 'Done' : 'Skip'}</button>`}
+        ${last ? html`<button class="pri" onClick=${finish}>${g.length ? 'Done' : 'Skip'}</button>` : html`<button class="pri" onClick=${() => goTo(i + 1)}>Next${I('right', 15)}</button>`}</span>
+    </div>
   </div>`;
 }

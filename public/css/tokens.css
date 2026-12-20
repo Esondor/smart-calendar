@@ -17,9 +17,9 @@
   --f-mono:"Mono SC",ui-monospace,"SF Mono",Menlo,monospace;
 
   /* night */
-  --bg0:#05060c;            /* deepest: page edge */
-  --bg1:#0a0b17;            /* base */
-  --bg2:#11132a;            /* raised */
+  --night0:#05060c;            /* deepest: page edge */
+  --night1:#0a0b17;            /* base */
+  --night2:#11132a;            /* raised */
   --glow1:#3a3fa8;          /* indigo glow, top left */
   --glow2:#1d2a6b;          /* blue glow, right */
 
@@ -62,7 +62,8 @@
   --blur:saturate(150%) blur(22px);
 
   /* legacy names the scripts still use inline */
-  --panel:var(--card-bg);--panel2:var(--bg2);--bg:var(--bg1);
+  --panel:var(--card-bg);--panel2:var(--night2);--bg:var(--night1);
+  --tint:var(--bg1,var(--glow1));   /* the Appearance preset (backgrounds.js) tints the glow */
 
   /* shape */
   --r-card:20px;--r-tile:14px;--r-ctl:12px;--r-sm:8px;--pill:999px;
