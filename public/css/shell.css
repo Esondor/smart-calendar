@@ -58,7 +58,7 @@
 .top{flex:none;display:flex;align-items:flex-end;gap:var(--s5);width:min(100%,calc(var(--page-max) + 2 * var(--gutter)));margin:0 auto;padding:var(--s4) var(--gutter) var(--s4);min-height:84px}
 .top .ttl{display:flex;flex-direction:column;gap:6px;min-width:0;flex:none;max-width:45%}
 .top h1{display:flex;align-items:center;gap:10px;font-size:30px;line-height:1.05;font-weight:700;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top h1 .dot{width:12px;height:12px}
+.top h1 .dot{width:12px;height:12px;box-shadow:none}
 .top .r{margin-left:auto;display:flex;gap:var(--s2);align-items:center;flex:none}
 .top .newtask{height:40px;padding:0 18px 0 14px}
 .content{flex:1;min-height:0;overflow:auto;padding-bottom:var(--s7)}

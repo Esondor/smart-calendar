@@ -32,7 +32,7 @@ async function upload(project, file, folder) {
 export function FilesButton({ project }) {
   const [open, setOpen] = useState(false);
   if (project?.ext_source !== 'vikunja') return null;
-  return html`<button class="icon" title="Files" onClick=${() => setOpen(!open)}>${I('folder', 20)}</button>${open && html`<${FilesPanel} project=${project} close=${() => setOpen(false)}/>`}`;
+  return html`<button class=${'icon' + (open ? ' on' : '')} title="Files" aria-label="Files" aria-pressed=${open} onClick=${() => setOpen(!open)}>${I('folder', 20)}</button>${open && html`<${FilesPanel} project=${project} close=${() => setOpen(false)}/>`}`;
 }
 
 function FilesPanel({ project, close }) {
@@ -45,13 +45,13 @@ function FilesPanel({ project, close }) {
   const pick = folder => { into.current = folder; pickRef.current.value = ''; pickRef.current.click(); };
   const picked = async e => { const f = e.target.files?.[0]; if (!f) return;
     setBusy(true); try { if (await upload(project, f, into.current)) { toast('Uploaded'); await get(true); } } catch (x) { toast(x.message); } setBusy(false); };
-  return html`<div class="filesbg" onClick=${close}></div><aside class="files">
-    <div class="fhead"><b class="grow">Files</b><input type="file" ref=${pickRef} style="display:none" onChange=${picked}/><button class="icon" title="Upload" disabled=${busy} onClick=${() => pick(null)}>${I('plus', 16)}</button><button class="icon" title="Reload" onClick=${() => { setData(null); get(true); }}>${I('repeat', 16)}</button><button class="icon" title="Close" onClick=${close}>${I('x', 16)}</button></div>
-    <div class="flist">${data == null ? html`<p class="hint">Loading…</p>` : !data.some(a => a.projects.length) ? html`<p class="hint">${data.find(a => a.error)?.error || 'No files'}</p>`
+  return html`<div class="filesbg" onClick=${close}></div><aside class="files fpanel" role="dialog" aria-label="Files">
+    <div class="fhead"><span class="tile">${I('folder', 16)}</span><span class="eyebrow">Files</span><input type="file" ref=${pickRef} style="display:none" onChange=${picked}/><button class="icon" title="Upload" aria-label="Upload" disabled=${busy} onClick=${() => pick(null)}>${I('plus', 16)}</button><button class="icon" title="Reload" aria-label="Reload" onClick=${() => { setData(null); get(true); }}>${I('repeat', 16)}</button><button class="icon" title="Close" aria-label="Close" onClick=${close}>${I('x', 16)}</button></div>
+    <div class="flist">${data == null ? html`<p class="fnone">Loading…</p>` : !data.some(a => a.projects.length) ? html`<p class="fnone">${data.find(a => a.error)?.error || 'No files'}</p>`
       : data.map(a => html`${a.projects.map(p => { const pk = a.account + ':' + p.id; return html`
         ${!one && html`<button class="fproj" onClick=${() => flip(pk)}>${I(shut[pk] ? 'right' : 'down', 14)}<span class="grow">${p.title}</span></button>`}
-        ${(one || !shut[pk]) && p.folders.map(fo => html`<div class="ffolder"><div class="fname"><span class="grow">${fo.title}</span><button class="icon" title="Add File" disabled=${busy} onClick=${() => pick(fo.id)}>${I('plus', 14)}</button></div>
+        ${(one || !shut[pk]) && p.folders.map(fo => html`<div class="ffolder"><div class="fname"><span class="grow eyebrow dim">${fo.title}</span><button class="icon" title="Add File" aria-label="Add file" disabled=${busy} onClick=${() => pick(fo.id)}>${I('plus', 14)}</button></div>
           ${fo.files.length ? fo.files.map(f => html`<button class="ffile" title=${f.name} onClick=${() => preview(a.account, fo.id, f, p.id)}>
-            <span class="fic">${(f.name.split('.').pop() || '').slice(0, 4).toUpperCase()}</span><span class="grow fn">${f.name}</span><span class="hint">${size(f.size)}</span></button>`) : html`<div class="hint" style="padding:2px 8px">Empty</div>`}</div>`)}`; })}`)}</div>
+            <span class="fic mono">${(f.name.split('.').pop() || '').slice(0, 4).toUpperCase()}</span><span class="grow fn">${f.name}</span><span class="fsz mono">${size(f.size)}</span></button>`) : html`<div class="fnone">Empty</div>`}</div>`)}`; })}`)}</div>
   </aside>`;
 }

@@ -21,11 +21,11 @@ function TeamPanel({ p, close }) {
   const days = [];
   for (const b of data?.blocks || []) { const k = dayKey(b.start); let d = days.find(x => x.k === k); if (!d) days.push(d = { k, items: [] }); d.items.push(b); }
   const today = dayKey(Date.now());
-  return html`<div class="filesbg" onClick=${close}></div><aside class="files team">
-    <div class="fhead"><b class="grow">Others' Plan</b><button class="icon" title="Close" onClick=${close}>${I('x', 16)}</button></div>
-    <div class="flist">${data == null ? '' : !days.length ? html`<p class="hint">Nothing planned</p>`
-      : days.map(d => html`<div class="tday">${d.k === today ? 'Today' : d.k === today + 864e5 ? 'Tomorrow' : `${DN[new Date(d.k).getDay()]} ${SH(d.k)}`}</div>
+  return html`<div class="filesbg" onClick=${close}></div><aside class="files team fpanel" role="dialog" aria-label="Others' plan">
+    <div class="fhead"><span class="tile">${I('eye', 16)}</span><span class="eyebrow">Others' Plan</span><button class="icon" title="Close" aria-label="Close" onClick=${close}>${I('x', 16)}</button></div>
+    <div class="flist">${data == null ? '' : !days.length ? html`<p class="fnone">Nothing planned</p>`
+      : days.map(d => html`<div class="tday eyebrow dim">${d.k === today ? 'Today' : d.k === today + 864e5 ? 'Tomorrow' : `${DN[new Date(d.k).getDay()]} ${SH(d.k)}`}</div>
         <div class="tgroup">${d.items.map(b => html`<button class="ffile" onClick=${() => openTask(b.task)}>
-          <${Avatar} id=${b.user}/><span class="grow fn">${b.title}</span><span class="hint">${hm(b.start)}–${hm(b.end)}</span></button>`)}</div>`)}</div>
+          <${Avatar} id=${b.user}/><span class="grow fn">${b.title}</span><span class="fsz mono">${hm(b.start)}–${hm(b.end)}</span></button>`)}</div>`)}</div>
   </aside>`;
 }

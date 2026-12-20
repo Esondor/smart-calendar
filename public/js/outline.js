@@ -109,63 +109,63 @@ export default function OutlineView({ p }) {
     const act = async fn => { try { await fn(); await load(['tasks', 'plan']); } catch (e) { toast(e.message); } };
     return html`<li class=${'itm' + (on ? ' done' : '') + (isCur ? ' cur' : '')}>
       <div class="ih"><input type="checkbox" checked=${on} onChange=${e => act(() => post(`/api/tasks/${x.id}/done`, { done: e.target.checked }))}/>
-        <span class="in">${x.meta?.n || ''}</span><span class="it" onClick=${() => openTask(x.id)}>${x.title}${run ? html` <span class="chip warn">${plan.active.mode === 'r' ? 'Research' : 'In progress'}</span>` : ''}</span>
-        <span class="im">${!on && (x.auto ? (x.sched?.first ? when(x.sched.first) : '') : 'Someday')}
-          <span class="dur" onClick=${async () => { const r = await askMinutes(`Planned time for “${x.title.slice(0, 60)}” (used ${dh(x.spent)})`, [60, 90, 120, 150, 180, 240], x.duration); if (r?.m >= 15) act(() => patch('/api/tasks/' + x.id, { duration: r.m })); }}>${dh(x.duration)}</span>
-          ${!on && html`<button class="sk" title="Postpone" onClick=${() => moveDialog({ taskId: x.id, period: 0, title: x.title })}>${I('forward', 14)}</button>`}
-          ${!on && !isCur && html`<button class="sk" title="Start" onClick=${() => act(async () => { await post(`/api/tasks/${x.id}/next`); await post('/api/timer/start', { task: x.id }); })}>${I('play', 14)}</button>`}
+        <span class="in mono">${x.meta?.n || ''}</span><span class="it" onClick=${() => openTask(x.id)}><span class="tx">${x.title}</span>${run ? html` <span class="chip warn">${plan.active.mode === 'r' ? 'Research' : 'In progress'}</span>` : ''}</span>
+        <span class="im"><span class="iw mono">${!on && (x.auto ? (x.sched?.first ? when(x.sched.first) : '') : 'Someday')}</span>
+          <span class="dur mono" title="Planned time" onClick=${async () => { const r = await askMinutes(`Planned time for “${x.title.slice(0, 60)}” (used ${dh(x.spent)})`, [60, 90, 120, 150, 180, 240], x.duration); if (r?.m >= 15) act(() => patch('/api/tasks/' + x.id, { duration: r.m })); }}>${dh(x.duration)}</span>
+          <span class="ib">${!on && html`<button class="sk" title="Postpone" aria-label="Postpone" onClick=${() => moveDialog({ taskId: x.id, period: 0, title: x.title })}>${I('forward', 14)}</button>`}
+          ${!on && !isCur && html`<button class="sk" title="Start" aria-label="Start" onClick=${() => act(async () => { await post(`/api/tasks/${x.id}/next`); await post('/api/timer/start', { task: x.id }); })}>${I('play', 14)}</button>`}</span>
         </span></div>
       ${points && !on && x.points?.length ? html`<ul class="ptk sm">${x.points.map((q, i) => html`<li class=${q.done ? 'ok' : ''}><label><input type="checkbox" checked=${q.done} onChange=${e => togglePt(x, i, e.target.checked)}/><span>${q.t}</span></label></li>`)}</ul>` : ''}
-      ${x.meta?.f && !on ? html`<div class="hint" style="margin-left:80px">${x.meta.f}</div>` : ''}
+      ${x.meta?.f && !on ? html`<div class="ifoot">${x.meta.f}</div>` : ''}
     </li>`;
   };
 
   const [dAll, nAll] = chapters.reduce((a, ch) => { const [d, n] = count(ch); return [a[0] + d, a[1] + n]; }, [0, 0]);
   return html`<div class="ol">
-    <section>
-      <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">${L1 === 'Category' ? 'Categories' : L1 + 's'}</h2><button class="icon" title="Project Settings" onClick=${() => projectSettings(p)}>${I('gear', 16)}</button></div>
-      <div class="hint" style="margin:0 10px 10px">${dAll} of ${nAll}</div>
-      ${chapters.map((ch, k) => { const [d, n] = count(ch);
-        return html`<button class=${'rc' + (ch === c ? ' sel' : '') + (n && d === n ? ' full' : '') + (ch === curCh ? ' cur' : '')} onClick=${() => pick(ch.id)}>
-          <div class="t"><span class="n">${ch.meta?.num}</span><span>${ch.meta?.short || ch.title}<span class="here" title="Current chapter"></span></span><span class="c">${d}/${n}</span></div>
+    <section class="olnav"><div class="glass olcard">
+      <div class="chead"><span class="tile">${I('book', 16)}</span><span class="eyebrow">${L1 === 'Category' ? 'Categories' : L1 + 's'}</span><span class="aside">${dAll} / ${nAll}</span>
+        <button class="icon" title="Project Settings" aria-label="Project settings" onClick=${() => projectSettings(p)}>${I('gear', 16)}</button></div>
+      <div class="rcs">${chapters.map((ch, k) => { const [d, n] = count(ch);
+        return html`<button class=${'rc' + (ch === c ? ' sel' : '') + (n && d === n ? ' full' : '') + (ch === curCh ? ' cur' : '')} style=${{ '--i': Math.min(k, 14) }} onClick=${() => pick(ch.id)}>
+          <div class="t"><span class="n mono">${ch.meta?.num}</span><span>${ch.meta?.short || ch.title}<span class="here" title="Current chapter"></span></span><span class="c mono">${d}/${n}</span></div>
           ${ch.meta?.thread && html`<div class="h">${ch.meta.thread}</div>`}<div class="bar"><i style=${{ width: (n ? 100 * d / n : 0) + '%' }}></i></div></button>`; })}
-      <button class=${'rc notes' + (allNotes ? ' sel' : '')} onClick=${() => pick(-1)}><div class="t"><span class="n">${I('list', 14)}</span><span>All Notes</span><span class="c">${chapters.filter(ch => ch.notes?.trim()).length || ''}</span></div></button>
-      <p><button class="ghost" onClick=${() => addNode(p, null, 'chapter')}>${I('plus', 15)}Add ${L1}</button></p>
-    </section>
+      <button class=${'rc notes' + (allNotes ? ' sel' : '')} onClick=${() => pick(-1)}><div class="t"><span class="n">${I('list', 14)}</span><span>All Notes</span><span class="c mono">${chapters.filter(ch => ch.notes?.trim()).length || ''}</span></div></button></div>
+      <button class="ghost oladd" onClick=${() => addNode(p, null, 'chapter')}>${I('plus', 15)}Add ${L1}</button>
+    </div></section>
     <section class="chap" ref=${chap}>
       <select class="chsel" value=${allNotes ? -1 : c?.id} onChange=${e => pick(+e.target.value)}>${chapters.map(ch => { const [d, n] = count(ch); return html`<option value=${ch.id}>${ch.meta?.num} ${ch.meta?.short || ch.title} (${d}/${n})</option>`; })}<option value="-1">All Notes</option></select>
       <div class="chadd"><button class="ghost" onClick=${() => addNode(p, null, 'chapter')}>${I('plus', 15)}Add ${L1}</button>${c && !c.virtual && html`<button class="ghost" onClick=${() => editNode(p, c, chapters.filter(x => !x.virtual))}>Edit ${L1}</button>`}</div>
-      ${allNotes ? html`<h3>Notes</h3>${chapters.filter(ch => !ch.virtual).map(ch => html`<div class="sticky"><div class="sticky-h" onClick=${() => pick(ch.id)}>${ch.meta?.num && ch.meta.num !== '+' ? ch.meta.num + ' · ' : ''}${ch.meta?.short || ch.title}</div>
+      ${allNotes ? html`<div class="chh"><div class="chtl"><span class="eyebrow dim">${chapters.filter(ch => !ch.virtual && (notes[ch.id] ?? ch.notes)?.trim()).length} / ${chapters.filter(ch => !ch.virtual).length}</span><h3>Notes</h3></div></div>${chapters.filter(ch => !ch.virtual).map(ch => html`<div class="sticky"><div class="sticky-h" onClick=${() => pick(ch.id)}>${ch.meta?.num && ch.meta.num !== '+' ? ch.meta.num + ' · ' : ''}${ch.meta?.short || ch.title}</div>
           <${NoteArea} id=${ch.id} value=${notes[ch.id] ?? ch.notes} onSave=${saveNote}/>
           ${kids(ch.id).filter(x => lvl(x) === 'section' && (notes[x.id] ?? x.notes)?.trim()).map(x => html`<div class="sticky mini has"><div class="sticky-h sm">${x.meta?.sid ? x.meta.sid + ' · ' : ''}${x.title}</div><${NoteArea} id=${x.id} value=${notes[x.id] ?? x.notes} onSave=${saveNote} small/></div>`)}</div>`)}`
       : !c ? html`<div class="empty"><button class="pri" onClick=${() => addNode(p, null, 'chapter')}>${I('plus', 16)}Add ${L1}</button></div>` : html`
-      <div class="chh"><h3>${c.meta?.num && c.meta.num !== 'A' && c.meta.num !== '+' ? html`<span class="cn">${L1} ${c.meta.num}</span> · ` : ''}${c.title}</h3>
+      <div class="chh"><div class="chtl">${(() => { const [d, n] = count(c); return html`<span class="eyebrow dim">${c.meta?.num && c.meta.num !== 'A' && c.meta.num !== '+' ? `${L1} ${c.meta.num} · ` : ''}${d} / ${n}</span>`; })()}<h3>${c.title}</h3></div>
         ${!c.virtual && html`<button class="icon" title=${'Edit ' + L1} onClick=${() => editNode(p, c, chapters.filter(x => !x.virtual))}>${I('more', 20, { w: 3.4 })}</button>`}</div>
       <ul class="flow">
         ${prev?.meta?.out && html`<li class="in"><b>From ${prev.meta.num} ${prev.meta.short}</b>${prev.meta.out}</li>`}
         ${c.meta?.role && html`<li class="role"><b>Purpose</b>${c.meta.role}</li>`}
         ${c.meta?.out && html`<li class="out"><b>Leads to${next ? ` ${next.meta?.num} ${next.meta?.short}` : ''}</b>${c.meta.out}</li>`}
       </ul>
-      ${!c.virtual && html`<div class="sticky"><div class="sticky-h">Notes</div><${NoteArea} id=${c.id} value=${notes[c.id] ?? c.notes} onSave=${saveNote}/></div>`}
+      ${!c.virtual && html`<div class="sticky"><div class="sticky-h">${I('list', 13)}Notes</div><${NoteArea} id=${c.id} value=${notes[c.id] ?? c.notes} onSave=${saveNote}/></div>`}
       <ol class="steps">${secs.map(s => {
-        if (lvl(s) !== 'section') return html`<li class="step"><div class="sdot">•</div><div class="scard"><ul class="items"><${ItemRow} x=${s} points/></ul></div></li>`;
+        if (lvl(s) !== 'section') return html`<li class="step"><div class="sdot">•</div><div class="scard glass"><ul class="items"><${ItemRow} x=${s} points/></ul></div></li>`;
         const L = itemsOf(s), d = L.filter(x => x.status === 'done').length, done = L.length && d === L.length, now = s === f;
         const left = L.filter(x => x.status !== 'done').reduce((a, x) => a + (x.sched?.remaining ?? Math.max(0, x.duration - x.spent)), 0);
         const nx = L.find(x => x.status !== 'done' && x.sched?.first);
         const run = plan?.active && L.some(x => x.id === plan.active.task_id);
         return html`<li class=${'step' + (done ? ' done' : '') + (now ? ' now' : '')} onClick=${e => { if (!e.target.closest('input,button,summary,.it,.dur,label,textarea')) setFocusSec(s.id); }}>
           <div class="sdot">${done ? I('check', 16, { w: 2.6 }) : (s.meta?.sid || '').replace(/^A\./, 'A')}</div>
-          <div class="scard">
-            <div class="hd"><span class="tt">${s.title}</span><button class="icon sedit" title=${'Edit ' + L2} onClick=${() => editNode(p, s, secs.filter(x => lvl(x) === 'section'))}>${I('more', 18, { w: 3.4 })}</button><span class="meta">${d} of ${L.length}${done ? '' : ' · ' + dh(left)}<br/>${!done && nx ? when(nx.sched.first) : ''}</span></div>
+          <div class="scard glass">
+            <div class="hd"><span class="tt">${s.title}</span><button class="icon sedit" title=${'Edit ' + L2} onClick=${() => editNode(p, s, secs.filter(x => lvl(x) === 'section'))}>${I('more', 18, { w: 3.4 })}</button><span class="meta mono"><span>${d} / ${L.length}${done ? '' : ' · ' + dh(left)}</span>${!done && nx ? html`<span>${when(nx.sched.first)}</span>` : ''}</span></div>
             ${s.meta?.warn && !done && html`<div class="w">${s.meta.warn}</div>`}
             <ul class="items">${L.map(x => html`<${ItemRow} key=${x.id} x=${x} points=${now || !done}/>`)}</ul>
             ${s.meta?.pts?.length ? html`<details class="rtp"><summary>Key Points</summary><ul>${s.meta.pts.map(q => html`<li>${q}</li>`)}</ul></details>` : ''}
             <div class=${'sticky mini' + ((notes[s.id] ?? s.notes) ? ' has' : '')}><${NoteArea} id=${s.id} value=${notes[s.id] ?? s.notes} onSave=${saveNote} small/></div>
-            <button class="ghost" style="font-size:12px;color:var(--muted)" onClick=${() => addNode(p, s, 'item')}>Add Item</button>
+            <button class="ghost iadd" onClick=${() => addNode(p, s, 'item')}>${I('plus', 14)}Add Item</button>
           </div></li>`; })}</ol>
-      <p>${!c.virtual && html`<button class="ghost" onClick=${() => addNode(p, c, 'section')}>${I('plus', 15)}Add ${L2}</button>`}<button class="ghost" onClick=${() => addNode(p, c.virtual ? null : c, 'item')}>${I('plus', 15)}Add Item</button></p>
+      <div class="oladds">${!c.virtual && html`<button onClick=${() => addNode(p, c, 'section')}>${I('plus', 15)}Add ${L2}</button>`}<button onClick=${() => addNode(p, c.virtual ? null : c, 'item')}>${I('plus', 15)}Add Item</button></div>
 `}
     </section>
-    <section>${plan && html`<${FocusCard} plan=${plan} big=${false}/><${IntrBar} plan=${plan} cols=${3}/><${Timeline} plan=${plan} date=${Date.now()}/><${FinishLines} plan=${plan}/>`}</section>
+    <section class="olside">${plan && html`<${FocusCard} plan=${plan} big=${false}/><${IntrBar} plan=${plan} cols=${3}/><${Timeline} plan=${plan} date=${Date.now()}/><${FinishLines} plan=${plan}/>`}</section>
   </div>`;
 }
