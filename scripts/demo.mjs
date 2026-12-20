@@ -84,7 +84,7 @@ const app = Fastify({ logger: false });
 await app.register((await import('@fastify/cookie')).default);
 let asUser = me;
 app.addHook('onRequest', async req => { req.user = get('SELECT * FROM users WHERE id = ?', asUser); });
-await app.register(apiRoutes); await app.ready();
+await app.register(apiRoutes); await app.register((await import('../server/booking-routes.js')).default); await app.ready();
 const call = async (method, url, payload) => { const r = await app.inject({ method, url, payload, headers: { 'x-sc': '1' } }); if (r.statusCode >= 400) throw new Error(`${method} ${url}: ${r.body}`); return r.json(); };
 const iso = off => new Date(day0 + off * 864e5).toISOString().slice(0, 10);
 const proj = (b) => call('POST', '/api/projects', b);
@@ -177,7 +177,7 @@ await (await import('../server/conflicts.js')).checkClashes(me).catch(e => conso
 const snap = {};
 const rec = async (key, url = key, empty) => { snap[key] = await call('GET', url).catch(e => { if (empty === undefined) throw e; return empty; }); };
 await rec('/api/bootstrap'); await rec('/api/projects'); await rec('/api/tasks'); await rec('/api/accounts'); await rec('/api/stats');
-await rec('/api/clashes'); await rec('/api/locations'); // served by other parts of the server (sign-in, tokens): nothing to show in a demo
+await rec('/api/clashes'); await rec('/api/inbox'); await rec('/api/tablet'); await rec('/api/booking-links'); await rec('/api/locations'); // served by other parts of the server (sign-in, tokens): nothing to show in a demo
 snap['/api/me/claude'] = { on: true, url: 'https://plan.example.com/mcp', connections: [{ id: 1, name: 'Claude', created_at: at(-6, 9), last_used: at(0, 13, 50) }] };
 snap['/api/me/tokens'] = []; snap['/api/me/sessions'] = [{ id: 'demo', created_at: Date.now(), last_seen: Date.now(), ua: 'This browser', current: true }]; snap['/api/passkeys'] = [];
 await rec('/api/plan', `/api/plan?from=${at(-28, 0)}&to=${at(42, 0)}`);

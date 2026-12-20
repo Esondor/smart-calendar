@@ -5,7 +5,7 @@ import { html, useState, useEffect, S, post, load, toast, go, when } from './lib
 import { I } from './icons.js';
 import { ClashCard } from './eventsheet.js';
 
-export const inboxCount = st => { const x = st.inbox; return x ? x.items.length + x.requests.length + (x.clashes?.items?.length || 0) : (st.requests || []).length; };
+export const inboxCount = st => { const x = st.inbox; return x ? (x.items?.length || 0) + (x.requests?.length || 0) + (x.clashes?.items?.length || 0) : (st.requests || []).length; };
 
 export function InboxButton() {
   const [open, setOpen] = useState(false), n = inboxCount(S.state);
